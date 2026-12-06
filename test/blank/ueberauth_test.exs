@@ -1,6 +1,8 @@
 defmodule Blank.UeberauthTest do
   use ExUnit.Case, async: true
 
+  doctest Blank.Ueberauth, import: true
+
   alias Blank.Ueberauth
 
   describe "provider_display_name/1 with atom" do

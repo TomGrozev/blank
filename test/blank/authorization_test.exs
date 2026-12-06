@@ -1,6 +1,8 @@
 defmodule Blank.AuthorizationTest do
   use ExUnit.Case, async: true
 
+  doctest Blank.Authorization, import: true
+
   alias Blank.Authorization
 
   describe "validate_roles/1" do

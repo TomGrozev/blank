@@ -74,19 +74,18 @@ defmodule Blank.Config do
     * `{Module, opts}` — module with explicit options
     * `Module` — plain module shorthand (no-opts, equivalent to `{Module, []}`)
 
-  ## Examples
+  ## Configuration
+
+  The result depends on the consumer's authorization config:
 
       # config :blank, :authorization, role_mapper: {MyMapper, [key: :value]}
-      iex> role_mapper_config()
-      {MyMapper, [key: :value]}
+      role_mapper_config() #=> {MyMapper, [key: :value]}
 
       # config :blank, :authorization, role_mapper: MyMapper
-      iex> role_mapper_config()
-      {MyMapper, []}
+      role_mapper_config() #=> {MyMapper, []}
 
       # no role_mapper configured
-      iex> role_mapper_config()
-      nil
+      role_mapper_config() #=> nil
   """
   @spec role_mapper_config() :: {module(), keyword()} | nil
   def role_mapper_config do
