@@ -13,7 +13,7 @@ defmodule Blank.MixProject do
       start_permanent: Mix.env() == :prod,
       deps: deps(),
       aliases: aliases(),
-      test_coverage: [tool: ExCoveralls, threshold: 80],
+      test_coverage: [tool: ExCoveralls],
       # Hex
       description: "Blank is a drop-in admin panel for your elixir projects.",
       package: package(),

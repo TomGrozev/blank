@@ -38,3 +38,7 @@ alternatives live in `docs/adr/`.
 ## Declarations
 
 20. Write every `attr` declaration without parentheses; `.formatter.exs` lists `attr: 2` and `attr: 3` in `locals_without_parens` so the formatter keeps that form, and `test/blank/attr_style_test.exs` fails when one is written with parentheses. (`lib/blank/stats/value.ex:10`, `.formatter.exs:1`)
+
+## Checks
+
+21. Let the precommit coverage step enforce the floor: `mix test --cover` runs ExCoveralls, which fails when total line coverage is under `coverage_options.minimum_coverage` in `coveralls.json`. Write the floor only there; never restate the number in `mix.exs` or a guide. (`coveralls.json:3`, `mix.exs:52`)
