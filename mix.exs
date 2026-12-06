@@ -83,6 +83,7 @@ defmodule Blank.MixProject do
       {:geo, "~> 4.1", optional: true},
       {:tz, "~> 0.28"},
       {:ueberauth, "~> 0.10"},
+      {:ueberauth_oidcc, "~> 0.5", only: :test},
       {:ex_doc, "~> 0.39", only: :dev, runtime: false},
       # 1.7.19 is the first release whose tokenizer handles the Elixir 1.20 AST.
       {:credo, "~> 1.7.19", only: [:dev, :test], runtime: false},
