@@ -12,6 +12,7 @@
 ### Docs
 
 - Every `iex>` example in module documentation now runs under `doctest` ([#27](https://github.com/TomGrozev/blank/issues/27)). Config-dependent examples are plain code blocks, and `Blank.Accounts` no longer has a doctest.
+- The README, Getting Started guide, Configuration cheatsheet and the `Blank` and `Blank.Accounts.User` moduledocs no longer show the config keys that ADR 0005 removed. The install steps in the README and guide now describe what `mix blank.install` writes, and the cheatsheet states that the user schema is not configurable ([#42](https://github.com/TomGrozev/blank/issues/42)).
 
 ### Fixed
 

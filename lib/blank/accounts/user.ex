@@ -1,12 +1,12 @@
 defmodule Blank.Accounts.User do
   @moduledoc """
-  Default User Ecto schema for the Blank panel.
+  The unified User Ecto schema for the Blank panel.
 
-  Override by setting `config :blank, :user_module, MyApp.Accounts.User` in
-  your app config. Fields: `:email`, `:name`, `:password` (virtual), `:hashed_password`,
-  `:current_password` (virtual), `:provider`, `:external_uid`, `:roles`,
-  plus `:inserted_at` and `:updated_at` timestamps. Uses `Blank.EctoSchema` for
-  `@binary_type` and related configuration.
+  Every identity that logs into the panel is a row in `blank_users`. The schema
+  is fixed, not configurable. Fields: `:email`, `:name`, `:password` (virtual),
+  `:hashed_password`, `:current_password` (virtual), `:provider`,
+  `:external_uid`, `:roles`, plus `:inserted_at` and `:updated_at` timestamps.
+  Uses `Blank.EctoSchema` for `@binary_type` and related configuration.
   """
 
   use Blank.EctoSchema

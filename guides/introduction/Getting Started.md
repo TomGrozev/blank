@@ -45,8 +45,6 @@ Add the configuration to your config file:
 config :blank,
   endpoint: MyApp.Endpoint,
   repo: MyApp.Repo,
-  user_module: MyApp.Accounts.User,
-  user_table: :users,
   use_local_timezone: true
 ```
 
@@ -56,7 +54,10 @@ config :blank,
 mix blank.install
 ```
 
-This copies required migrations and automatically adds the required configuration options. You will need to run `mix ecto.migrate` afterwards.
+This copies the required migrations, adds Blank to your Tailwind sources, and
+adds `:peer_data`, `:x_headers` and `:user_agent` to your endpoint's
+`connect_info`. The task does not write the `config :blank` block, so keep the
+config from step 2. You will need to run `mix ecto.migrate` afterwards.
 
 ### 4. Derive Blank.Schema
 
