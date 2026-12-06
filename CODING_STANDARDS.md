@@ -29,6 +29,6 @@ alternatives live in `docs/adr/`.
 ## Docs and tests
 
 14. Set `@moduledoc false` on an internal module; document only the consumer-facing modules and behaviours. (`lib/blank/context.ex:2`)
-15. Mirror `lib/` in `test/blank/` as `<path>_test.exs`, and pick the case template by layer: `ExUnit.Case` for pure code, `TestApp.DataCase` for the DB, `Blank.ConnCase` for HTTP, `Blank.LiveViewCase` for LiveView. (`test/blank/fields/boolean_test.exs:1`)
-16. Title each `describe` with the function under test (`"log!/3"`); start a test name with `returns`, `with` or `clicking`. Log in through the fixture and drive real admin routes with `live(conn, "/admin/...")`. (`test/blank/accounts_test.exs:19`, `test/support/blank_live_view_case.ex:34`)
+15. Mirror `lib/` in `test/blank/` as `<path>_test.exs`, and pick the case template by layer: `ExUnit.Case` for pure code, `TestApp.DataCase` for the DB, `Blank.ConnCase` for HTTP, `Blank.LiveViewCase` for LiveView. Shared test fixtures (`user_fixture/1`, `log_in_user/2`) live in `Blank.Fixtures` and are imported by both case templates. (`test/blank/fields/boolean_test.exs:1`)
+16. Title each `describe` with the function under test (`"log!/3"`); start a test name with `returns`, `with` or `clicking`. Log in through the fixture and drive real admin routes with `live(conn, "/admin/...")`. (`test/blank/accounts_test.exs:19`, `test/support/blank_fixtures.ex:7`)
 17. Annotate every behaviour callback with `@impl true` directly above its first clause, name the behaviour (`@impl Blank.Field`) only where two behaviours share the callback name and the compiler warns, and never keep `@doc false` on a callback, because `@impl` already marks it internal. (`lib/blank/web.ex:54`, `lib/blank/fields/text.ex:23`)
