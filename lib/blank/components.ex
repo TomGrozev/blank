@@ -447,23 +447,22 @@ defmodule Blank.Components do
         <:col :let={user} label="username"><%= user.username %></:col>
       </.page_table>
   """
-  attr(:id, :string, required: true)
-  attr(:rows, :list, required: true)
-  attr(:meta, :map, required: true)
-  attr(:path, :any, required: true)
-  attr(:filter_fields, :list, default: [])
-  attr(:async_result, AsyncResult, default: AsyncResult.ok(:items))
-  attr(:plural_name, :string, default: "")
-  attr(:rest, :global)
-  attr(:row_click, :any, default: nil, doc: "the function for handling phx-click on each row")
+  attr :id, :string, required: true
+  attr :rows, :list, required: true
+  attr :meta, :map, required: true
+  attr :path, :any, required: true
+  attr :filter_fields, :list, default: []
+  attr :async_result, AsyncResult, default: AsyncResult.ok(:items)
+  attr :plural_name, :string, default: ""
+  attr :rest, :global
+  attr :row_click, :any, default: nil, doc: "the function for handling phx-click on each row"
 
-  attr(:row_item, :any,
+  attr :row_item, :any,
     default: &Function.identity/1,
     doc: "the function for mapping each row before calling the :col and :action slots"
-  )
 
   slot :col, required: true do
-    attr(:field_def, :map, required: true)
+    attr :field_def, :map, required: true
   end
 
   slot(:action, doc: "the slot for showing user actions in the last table column")

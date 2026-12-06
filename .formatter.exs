@@ -1,4 +1,6 @@
 locals_without_parens = [
+  attr: 2,
+  attr: 3,
   admin_page: 2
 ]
 
