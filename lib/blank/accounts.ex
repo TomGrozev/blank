@@ -16,16 +16,6 @@ defmodule Blank.Accounts do
 
   @doc """
   Gets a user by email.
-
-  ## Examples
-
-      iex> {:ok, _user} = register_user(%{email: "foo@example.com", password: "Str0ng!Passw0rd"})
-      iex> get_user_by_email("foo@example.com") |> is_struct(Blank.Accounts.User)
-      true
-
-      iex> get_user_by_email("unknown@example.com")
-      nil
-
   """
   @spec get_user_by_email(String.t()) :: User.t() | nil
   def get_user_by_email(email) when is_binary(email) do
@@ -34,16 +24,6 @@ defmodule Blank.Accounts do
 
   @doc """
   Gets a user by email and password.
-
-  ## Examples
-
-      iex> {:ok, _user} = register_user(%{email: "auth@example.com", password: "Str0ng!Passw0rd"})
-      iex> get_user_by_email_and_password("auth@example.com", "Str0ng!Passw0rd") |> is_struct(Blank.Accounts.User)
-      true
-
-      iex> get_user_by_email_and_password("auth@example.com", "invalid_password")
-      nil
-
   """
   @spec get_user_by_email_and_password(String.t(), String.t()) ::
           User.t()
@@ -58,13 +38,6 @@ defmodule Blank.Accounts do
   Gets a single user.
 
   Raises `Ecto.NoResultsError` if the User does not exist.
-
-  ## Examples
-
-      iex> {:ok, user} = register_user(%{email: "get_user@example.com", password: "Str0ng!Passw0rd"})
-      iex> get_user!(user.id) |> is_struct(Blank.Accounts.User)
-      true
-
   """
   @spec get_user!(integer()) :: User.t()
   def get_user!(id), do: Blank.Config.repo().get!(User, id)
@@ -76,17 +49,6 @@ defmodule Blank.Accounts do
 
   For available options refer to
   `Blank.Accounts.User.registration_changeset/3`
-
-  ## Examples
-
-      iex> {:ok, user} = register_user(%{email: "user@example.com", password: "Str0ng!Passw0rd"})
-      iex> match?(%Blank.Accounts.User{}, user)
-      true
-
-      iex> {:error, changeset} = register_user(%{email: "bad"})
-      iex> changeset.valid?
-      false
-
   """
   @spec register_user(map(), Keyword.t()) :: {:ok, User.t()} | {:error, Ecto.Changeset.t()}
   def register_user(attrs, opts \\ []) do
@@ -97,12 +59,6 @@ defmodule Blank.Accounts do
 
   @doc """
   Returns an `%Ecto.Changeset{}` for tracking user changes.
-
-  ## Examples
-
-      iex> change_user_registration(%Blank.Accounts.User{}) |> is_struct(Ecto.Changeset)
-      true
-
   """
   @spec change_user_registration(User.t(), map()) :: Ecto.Changeset.t()
   def change_user_registration(%User{} = user, attrs \\ %{}) do
@@ -143,14 +99,6 @@ defmodule Blank.Accounts do
 
   @doc """
   Deletes a user.
-
-  ## Examples
-
-      iex> {:ok, user} = register_user(%{email: "to_delete@example.com", password: "Str0ng!Passw0rd"})
-      iex> {:ok, deleted} = delete_user(user)
-      iex> match?(%Blank.Accounts.User{}, deleted)
-      true
-
   """
   @spec delete_user(User.t()) :: {:ok, User.t()} | {:error, Ecto.Changeset.t()}
   def delete_user(%User{} = user) do
@@ -161,12 +109,6 @@ defmodule Blank.Accounts do
 
   @doc """
   Returns an `%Ecto.Changeset{}` for changing the user password.
-
-  ## Examples
-
-      iex> change_user_password(%Blank.Accounts.User{}) |> is_struct(Ecto.Changeset)
-      true
-
   """
   @spec change_user_password(User.t(), map()) :: Ecto.Changeset.t()
   def change_user_password(user, attrs \\ %{}) do
@@ -175,14 +117,6 @@ defmodule Blank.Accounts do
 
   @doc """
   Updates the user password.
-
-  ## Examples
-
-      iex> {:ok, user} = register_user(%{email: "pw_update@example.com", password: "OldP4ssword123!"})
-      iex> {:ok, updated} = update_user_password(user, "OldP4ssword123!", %{password: "N3w!Password123"})
-      iex> match?(%Blank.Accounts.User{}, updated)
-      true
-
   """
   @spec update_user_password(User.t(), String.t(), map()) ::
           {:ok, User.t()}

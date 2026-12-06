@@ -35,6 +35,7 @@ defmodule Blank.AccountsTest do
       user = user_fixture(%{email: @valid_email})
       result = Accounts.get_user_by_email(@valid_email)
 
+      assert %User{} = result
       assert result.id == user.id
     end
 
@@ -50,6 +51,7 @@ defmodule Blank.AccountsTest do
       user = user_fixture(%{email: @valid_email, password: @valid_password})
       result = Accounts.get_user_by_email_and_password(@valid_email, @valid_password)
 
+      assert %User{} = result
       assert result.id == user.id
     end
 
@@ -70,6 +72,7 @@ defmodule Blank.AccountsTest do
       user = user_fixture()
       result = Accounts.get_user!(user.id)
 
+      assert %User{} = result
       assert result.id == user.id
     end
 
@@ -91,8 +94,10 @@ defmodule Blank.AccountsTest do
     end
 
     test "returns error changeset with invalid attributes" do
-      assert {:error, %Ecto.Changeset{}} =
+      assert {:error, %Ecto.Changeset{} = changeset} =
                Accounts.register_user(%{email: "bad"})
+
+      refute changeset.valid?
     end
   end
 

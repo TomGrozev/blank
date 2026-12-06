@@ -9,13 +9,15 @@ defmodule Blank.Ueberauth do
   Checks config first: `config :blank, :auth, providers: %{google: %{name: "Google"}}`
   Falls back to Phoenix.Naming.humanize/1.
 
+  ## Configuration
+
+      # config :blank, :auth, providers: %{github: %{name: "GitHub"}}
+      provider_display_name("github") #=> "GitHub"
+
   ## Examples
 
       iex> provider_display_name(:google)
       "Google"
-
-      iex> provider_display_name("github")
-      "GitHub"
   """
   @spec provider_display_name(atom() | String.t()) :: String.t()
   def provider_display_name(provider) when is_atom(provider) do
