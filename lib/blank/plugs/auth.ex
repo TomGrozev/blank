@@ -138,7 +138,7 @@ defmodule Blank.Plugs.Auth do
     Blank.Audit.log!(audit_context, "accounts.login", audit_params)
 
     token = Accounts.generate_user_session_token(user)
-    return_to = get_session(conn, :return_to)
+    return_to = get_session(conn, :user_return_to)
 
     conn
     |> renew_session()

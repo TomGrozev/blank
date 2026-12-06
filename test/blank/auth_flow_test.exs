@@ -79,6 +79,34 @@ defmodule Blank.AuthFlowTest do
       assert get_session(conn, :user_token)
     end
 
+    test "with a saved return path, redirects there after sign-in", %{conn: conn} do
+      conn = get(conn, "/admin/settings")
+      assert get_session(conn, :user_return_to) == "/admin/settings"
+
+      conn =
+        conn
+        |> post("/admin/log_in", %{
+          "user" => %{"email" => @valid_email, "password" => @valid_password}
+        })
+
+      assert %{status: 302} = conn
+      location = get_resp_header(conn, "location") |> List.first()
+      assert location == "/admin/settings"
+    end
+
+    test "with the password_updated action, redirects to profile settings", %{conn: conn} do
+      conn =
+        conn
+        |> post("/admin/log_in", %{
+          "_action" => "password_updated",
+          "user" => %{"email" => @valid_email, "password" => @valid_password}
+        })
+
+      assert %{status: 302} = conn
+      location = get_resp_header(conn, "location") |> List.first()
+      assert location == "/admin/profile/settings"
+    end
+
     test "with invalid credentials redirects to /log_in with error flash", %{conn: conn} do
       conn =
         conn
