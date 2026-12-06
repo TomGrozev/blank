@@ -555,43 +555,43 @@ defmodule Blank.AdminPage do
   embed_templates("admin_page/*")
 
   @doc false
-  attr(:name, :string, required: true)
-  attr(:item_name, :string, required: true)
-  attr(:form, Phoenix.HTML.Form, required: true)
-  attr(:fields, :list, required: true)
-  attr(:form_btn, :string, required: true)
-  attr(:schema, :atom, required: true)
-  attr(:repo, :atom, required: true)
-  attr(:time_zone, :string, required: true)
+  attr :name, :string, required: true
+  attr :item_name, :string, required: true
+  attr :form, Phoenix.HTML.Form, required: true
+  attr :fields, :list, required: true
+  attr :form_btn, :string, required: true
+  attr :schema, :atom, required: true
+  attr :repo, :atom, required: true
+  attr :time_zone, :string, required: true
   def admin_edit(assigns)
 
   @doc false
-  attr(:plural_name, :string, required: true)
-  attr(:name, :string, required: true)
-  attr(:active_link, :map, required: true)
-  attr(:stats, :list, required: true)
-  attr(:admin_page, :atom, required: true)
-  attr(:filter_fields, :list, required: true)
-  attr(:streams, :map, required: true)
-  attr(:meta, Flop.Meta, required: true)
-  attr(:primary_keys, :atom, required: true)
-  attr(:live_action, :atom, required: true)
-  attr(:modal_fields, :list)
-  attr(:fields, :list, required: true)
-  attr(:schema, :atom, required: true)
-  attr(:repo, :atom, required: true)
-  attr(:time_zone, :string, required: true)
+  attr :plural_name, :string, required: true
+  attr :name, :string, required: true
+  attr :active_link, :map, required: true
+  attr :stats, :list, required: true
+  attr :admin_page, :atom, required: true
+  attr :filter_fields, :list, required: true
+  attr :streams, :map, required: true
+  attr :meta, Flop.Meta, required: true
+  attr :primary_keys, :atom, required: true
+  attr :live_action, :atom, required: true
+  attr :modal_fields, :list
+  attr :fields, :list, required: true
+  attr :schema, :atom, required: true
+  attr :repo, :atom, required: true
+  attr :time_zone, :string, required: true
   def admin_index(assigns)
 
   @doc false
-  attr(:name, :string, required: true)
-  attr(:item_name, :string, required: true)
-  attr(:active_link, :map, required: true)
-  attr(:item, :map, required: true)
-  attr(:fields, :list, required: true)
-  attr(:primary_keys, :atom, required: true)
-  attr(:schema, :atom, required: true)
-  attr(:time_zone, :string, required: true)
+  attr :name, :string, required: true
+  attr :item_name, :string, required: true
+  attr :active_link, :map, required: true
+  attr :item, :map, required: true
+  attr :fields, :list, required: true
+  attr :primary_keys, :atom, required: true
+  attr :schema, :atom, required: true
+  attr :time_zone, :string, required: true
   def admin_show(assigns)
 
   @doc """
