@@ -44,4 +44,5 @@ jobs:
       - run: mix credo
       - run: mix doctor --summary
       - run: mix sobelow
+      - run: mix xref graph --format cycles --fail-above 0
       - run: mix test --cover

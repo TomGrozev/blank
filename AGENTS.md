@@ -16,7 +16,7 @@ The five canonical role names are used verbatim: `needs-triage`, `needs-info`, `
 
 ### Domain docs
 
-Single-context layout — one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context layout: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
 ### Documentation
 
@@ -40,12 +40,12 @@ When adding or changing user-visible behaviour, update the relevant guide in `gu
 
 Also update `mix.exs` `extras` list when adding new guide files.
 
-## Gate
+## Checks
 
 Run `mix precommit` before every commit. The `.git/hooks/pre-commit` hook runs the same
 command, so keep hooks enabled and never pass `--no-verify`.
 
 `mix precommit` runs, in order: `format --check-formatted`, `compile --warnings-as-errors`,
 `credo --strict`, `doctor --summary`, `sobelow`,
-`xref graph --format cycles --fail-above 2`, `cmd env MIX_ENV=test mix test --cover`
+`xref graph --format cycles --fail-above 0`, `cmd env MIX_ENV=test mix test --cover`
 (80% line floor).
