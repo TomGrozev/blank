@@ -4,6 +4,7 @@ defmodule Blank.Controllers.UeberauthCallbackControllerRoleMapperTest do
   alias Blank.Accounts
   alias Blank.Audit
   alias Blank.Audit.AuditLog
+  alias Blank.Authorization.RoleMappers.OIDCC
   alias Blank.Controllers.UeberauthCallbackController
 
   # ── Test mappers ──
@@ -383,6 +384,41 @@ defmodule Blank.Controllers.UeberauthCallbackControllerRoleMapperTest do
         user = Accounts.get_user_by_provider_and_uid(:google, "uid_plain_1")
         assert user.roles == [:member]
       end)
+    end
+  end
+
+  # ── OIDCC role mapper ──
+
+  describe "callback/2 with the OIDCC role mapper" do
+    test "with a RawInfo claims groups list, creates the user with the mapped role" do
+      with_role_mapper(
+        {OIDCC, [groups_to_roles: %{"admin" => :system_admin}]},
+        fn ->
+          auth = %{
+            ueberauth_auth(
+              provider: :oidcc,
+              email: "oidcc_mapper@example.com",
+              uid: "uid_oidcc_1"
+            )
+            | extra: %Ueberauth.Auth.Extra{
+                raw_info: %UeberauthOidcc.RawInfo{
+                  claims: %{"groups" => ["admin"]},
+                  opts: %{},
+                  introspection: nil
+                }
+              }
+          }
+
+          conn =
+            build_ueberauth_conn(%{ueberauth_auth: auth, _provider: "oidcc"})
+            |> UeberauthCallbackController.callback(%{"provider" => "oidcc"})
+
+          assert %{status: 302} = conn
+
+          user = Accounts.get_user_by_provider_and_uid(:oidcc, "uid_oidcc_1")
+          assert user.roles == [:system_admin]
+        end
+      )
     end
   end
 

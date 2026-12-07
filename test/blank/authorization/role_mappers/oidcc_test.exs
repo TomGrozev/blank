@@ -5,21 +5,25 @@ defmodule Blank.Authorization.RoleMappers.OIDCCTest do
 
   # ── Helpers ──
 
-  defp auth_with_groups(groups) do
+  defp auth_with_raw_info(raw_info) do
     %Ueberauth.Auth{
       provider: :oidcc,
       uid: "sub-12345",
       info: %Ueberauth.Auth.Info{email: "user@example.com", name: "OIDC User"},
-      extra: %Ueberauth.Auth.Extra{raw_info: %{"groups" => groups}}
+      extra: %Ueberauth.Auth.Extra{raw_info: raw_info}
     }
   end
 
-  defp auth_without_groups do
-    %Ueberauth.Auth{
-      provider: :oidcc,
-      uid: "sub-12345",
-      info: %Ueberauth.Auth.Info{email: "user@example.com", name: "OIDC User"},
-      extra: %Ueberauth.Auth.Extra{raw_info: %{}}
+  defp auth_with_groups(groups), do: auth_with_raw_info(%{"groups" => groups})
+
+  defp auth_without_groups, do: auth_with_raw_info(%{})
+
+  defp raw_info(opts) do
+    %UeberauthOidcc.RawInfo{
+      claims: Keyword.get(opts, :claims, %{}),
+      userinfo: Keyword.get(opts, :userinfo),
+      opts: %{},
+      introspection: nil
     }
   end
 
@@ -133,6 +137,43 @@ defmodule Blank.Authorization.RoleMappers.OIDCCTest do
 
       assert roles == [:system_admin]
       assert :system_admin in roles
+    end
+  end
+
+  # ── UeberauthOidcc.RawInfo struct ──
+
+  describe "map_claims/2 with a UeberauthOidcc.RawInfo struct" do
+    test "returns the mapped roles when claims hold the groups list" do
+      auth = auth_with_raw_info(raw_info(claims: %{"groups" => ["admin"]}))
+
+      assert OIDCC.map_claims(auth, groups_to_roles: @groups_to_roles) == [:system_admin]
+    end
+
+    test "returns the mapped roles when groups are only in userinfo" do
+      for claims <- [%{}, nil] do
+        auth =
+          auth_with_raw_info(raw_info(claims: claims, userinfo: %{"groups" => ["payments"]}))
+
+        assert OIDCC.map_claims(auth, groups_to_roles: @groups_to_roles) ==
+                 [:payment_manager]
+      end
+    end
+
+    test "returns the claims roles when claims and userinfo both hold groups" do
+      auth =
+        auth_with_raw_info(
+          raw_info(claims: %{"groups" => ["admin"]}, userinfo: %{"groups" => ["payments"]})
+        )
+
+      assert OIDCC.map_claims(auth, groups_to_roles: @groups_to_roles) == [:system_admin]
+    end
+
+    test "returns an empty list when the struct holds no groups" do
+      for userinfo <- [nil, %{}] do
+        auth = auth_with_raw_info(raw_info(userinfo: userinfo))
+
+        assert OIDCC.map_claims(auth, groups_to_roles: @groups_to_roles) == []
+      end
     end
   end
 

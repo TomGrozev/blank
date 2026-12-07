@@ -79,9 +79,12 @@ config :blank, :authorization,
 
 ### OIDCC mapper
 
-`Blank.Authorization.RoleMappers.OIDCC` reads OIDC group claims from
-`auth.extra.raw_info["groups"]` (as populated by the `oidcc` library) and maps
-them to role atoms.
+`Blank.Authorization.RoleMappers.OIDCC` reads the OIDC `groups` claim from the
+`claims` field of the `%UeberauthOidcc.RawInfo{}` struct that `ueberauth_oidcc`
+places in `auth.extra.raw_info`. If the claim is absent there, the mapper falls
+back to the `userinfo` field of the same struct. A plain map with a `"groups"`
+string key in `auth.extra.raw_info` also works, for strategies other than
+`ueberauth_oidcc`. The mapper maps the group names to role atoms.
 
 **Option:** `:groups_to_roles` — a map of group name strings to role atoms.
 
@@ -196,7 +199,10 @@ config :blank, :authorization,
 - `auth.info` — the standard ueberauth info map (`email`, `name`, `nickname`,
   `image`).
 - `auth.extra.raw_info` — provider-specific raw data (GitHub teams, OIDC
-  groups, Google profile data).
+  groups, Google profile data). With `ueberauth_oidcc`, this is a
+  `%UeberauthOidcc.RawInfo{}` struct: ID token claims live in its `claims`
+  field and the userinfo response in its `userinfo` field. Other strategies
+  supply a plain map.
 - `auth.extra.raw_info.user` — nested payloads from some strategies.
 
 Your mapper runs on *every* login, so keep it fast. Do not make network calls
