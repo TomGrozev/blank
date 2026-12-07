@@ -9,9 +9,13 @@ Blank uses several config namespaces. This page is the complete reference for ev
 | `:endpoint` | `module()` | — (required) | Your Phoenix Endpoint module. |
 | `:repo` | `module()` | — (required) | Your Ecto Repo module. |
 | `:use_local_timezone` | `boolean()` | `false` | Display timestamps in the browser's timezone instead of UTC. |
-| `:user_module` | `module()` | `Blank.Accounts.User` | Override the User schema module. |
 | `:additional_exporters` | `[module()]` | `[]` | Custom exporter modules to appear in the export dropdown. Each must implement the `Blank.Exporter` behaviour. |
 | `:force_ecto_schema` | `boolean()` | `false` | Force Ecto schema even if `ArangoXEcto` is available. Compile-time only. |
+
+Blank defines the `Blank.Accounts.User` schema and ships the migration for the
+`blank_users` table, so the host database has one identity table. There is no
+key for a host user schema or user table. Authentication and authorization have
+their own namespaces below.
 
 ## Auth config (`config :blank, :auth, ...`)
 

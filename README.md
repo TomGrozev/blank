@@ -41,8 +41,6 @@ end
 config :blank,
   endpoint: MyApp.Endpoint,
   repo: MyApp.Repo,
-  user_module: MyApp.Accounts.User,
-  user_table: :users,
   use_local_timezone: true
 ```
 
@@ -52,6 +50,10 @@ config :blank,
 mix blank.install
 mix ecto.migrate
 ```
+
+`mix blank.install` copies the migrations, adds Blank to your Tailwind sources,
+and adds the audit options to your endpoint. It does not write the config from
+step 2.
 
 Derive `Blank.Schema` on your Ecto schemas, set up routing with `blank_admin` and `admin_page`, and create an admin page module with `use Blank.AdminPage`. You now have a full CRUD admin panel at `/admin/products`.
 

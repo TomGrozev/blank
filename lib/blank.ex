@@ -23,14 +23,13 @@ defmodule Blank do
   config :blank,
     endpoint: MyApp.Endpoint,
     repo: MyApp.Repo,
-    user_module: MyApp.Accounts.User,
-    user_table: :users,
     use_local_timezone: true
   ```
 
-  3. Run the install command `mix blank.install` to copy required migrations and
-    automatically add the required configuration options (refer to the docs for
-    more info). You will need to run migrations afterwards.
+  3. Run the install command `mix blank.install` to copy the required migrations,
+    add Blank to your Tailwind sources, and add `:peer_data`, `:x_headers` and
+    `:user_agent` to your endpoint's `connect_info`. The task does not write the
+    config from step 2. You will need to run migrations afterwards.
 
   4. Add the blank schema definition to your schemas that you want blank to
      control. See `Blank.Schema` for more info.
