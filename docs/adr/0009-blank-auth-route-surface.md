@@ -14,6 +14,6 @@ The options keep one option vocabulary across the router macros. The deferred ch
 
 ## Consequences
 
-- A router with `blank_admin/3` and no `blank_auth/1` fails at the end of module compilation.
+- A router with `blank_admin/3` and no `blank_auth/1` fails at the end of module compilation. `blank_admin/3` registers itself in the router's `:blank_auth_required_by` attribute and `Blank.Router.__before_compile__/1` raises for every macro registered there, so `blank_authenticated` reuses the same check by registering itself rather than copying the message.
 - Until the `blank_authenticated` block lands (issue #64), `blank_auth/1` relies on `blank_admin/3` for the `:blank_browser` pipeline and for the admin prefix that `signed_in_path/1` redirects to. `blank_authenticated` must bring its own pipeline and register the same deferred check, so a router that uses it without `blank_admin` still needs `blank_auth`.
 - Every sign-in URL reads `__blank_auth_prefix__/0` on the router. A host that mounts `blank_auth` at a path other than `/auth` must also set ueberauth's `:base_path` to that path.

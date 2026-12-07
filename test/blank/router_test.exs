@@ -210,20 +210,22 @@ defmodule Blank.RouterTest do
     end
   end
 
-  describe "__options__/1" do
+  describe "__options__/2" do
     test "returns default session name when no options given" do
-      {session_name, session_opts} = Blank.Router.__options__([])
+      {session_name, session_opts} = Blank.Router.__options__([], TestAppWeb.Router)
       assert session_name == :blank_admin_panel
       assert session_opts[:root_layout] == {Blank.LayoutView, :root}
     end
 
     test "uses custom live_session_name when provided" do
-      {session_name, _session_opts} = Blank.Router.__options__(live_session_name: :my_custom)
+      {session_name, _session_opts} =
+        Blank.Router.__options__([live_session_name: :my_custom], TestAppWeb.Router)
+
       assert session_name == :my_custom
     end
 
     test "includes default on_mount hooks" do
-      {_session_name, session_opts} = Blank.Router.__options__([])
+      {_session_name, session_opts} = Blank.Router.__options__([], TestAppWeb.Router)
       on_mount = session_opts[:on_mount]
 
       assert Enum.any?(on_mount, fn
@@ -242,7 +244,10 @@ defmodule Blank.RouterTest do
 
     test "merges custom on_mount hooks with defaults" do
       custom_hook = {SomeModule, :custom_hook}
-      {_session_name, session_opts} = Blank.Router.__options__(on_mount: [custom_hook])
+
+      {_session_name, session_opts} =
+        Blank.Router.__options__([on_mount: [custom_hook]], TestAppWeb.Router)
+
       on_mount = session_opts[:on_mount]
 
       assert custom_hook in on_mount
@@ -250,16 +255,47 @@ defmodule Blank.RouterTest do
     end
 
     test "accepts a single on_mount value" do
-      {_session_name, session_opts} = Blank.Router.__options__(on_mount: {SomeModule, :hook})
+      {_session_name, session_opts} =
+        Blank.Router.__options__([on_mount: {SomeModule, :hook}], TestAppWeb.Router)
 
       assert {SomeModule, :hook} in session_opts[:on_mount]
       assert Blank.Nav in session_opts[:on_mount]
     end
+
+    test "raises InvalidConfigError naming the caller module for an unknown option" do
+      error =
+        assert_raise Blank.Errors.InvalidConfigError, fn ->
+          Blank.Router.__options__([bogus: true], TestAppWeb.Router)
+        end
+
+      assert Exception.message(error) =~ "TestAppWeb.Router"
+    end
+
+    test "blank_admin with an unknown option raises InvalidConfigError at compile time" do
+      module = unique_router_module("InvalidOption")
+
+      source = """
+      defmodule #{inspect(module)} do
+        use Phoenix.Router
+        import Blank.Router
+
+        blank_admin "/admin", bogus: true do
+        end
+
+        blank_auth "/auth"
+      end
+      """
+
+      error = assert_raise Blank.Errors.InvalidConfigError, fn -> Code.compile_string(source) end
+
+      assert error.caller == module
+      assert Exception.message(error) =~ inspect(module)
+    end
   end
 
-  describe "__auth_options__/1" do
+  describe "__auth_options__/2" do
     test "returns default session name and options when no options given" do
-      {session_name, session_opts} = Blank.Router.__auth_options__([])
+      {session_name, session_opts} = Blank.Router.__auth_options__([], TestAppWeb.Router)
 
       assert session_name == :blank_redirect_if_user_is_authenticated
       assert session_opts[:root_layout] == {Blank.LayoutView, :root}
@@ -271,24 +307,36 @@ defmodule Blank.RouterTest do
 
     test "with a live_session_name uses the custom name" do
       {session_name, _session_opts} =
-        Blank.Router.__auth_options__(live_session_name: :my_auth_session)
+        Blank.Router.__auth_options__([live_session_name: :my_auth_session], TestAppWeb.Router)
 
       assert session_name == :my_auth_session
     end
 
     test "with on_mount merges the custom hook with the defaults" do
       custom_hook = {SomeModule, :custom_hook}
-      {_session_name, session_opts} = Blank.Router.__auth_options__(on_mount: [custom_hook])
+
+      {_session_name, session_opts} =
+        Blank.Router.__auth_options__([on_mount: [custom_hook]], TestAppWeb.Router)
 
       assert custom_hook in session_opts[:on_mount]
       assert {Blank.Plugs.Auth, :redirect_if_user_is_authenticated} in session_opts[:on_mount]
     end
 
     test "accepts a single on_mount value" do
-      {_session_name, session_opts} = Blank.Router.__auth_options__(on_mount: {SomeModule, :hook})
+      {_session_name, session_opts} =
+        Blank.Router.__auth_options__([on_mount: {SomeModule, :hook}], TestAppWeb.Router)
 
       assert {SomeModule, :hook} in session_opts[:on_mount]
       assert {Blank.Plugs.Auth, :redirect_if_user_is_authenticated} in session_opts[:on_mount]
+    end
+
+    test "raises InvalidConfigError naming the caller module for an unknown option" do
+      error =
+        assert_raise Blank.Errors.InvalidConfigError, fn ->
+          Blank.Router.__auth_options__([bogus: true], TestAppWeb.Router)
+        end
+
+      assert Exception.message(error) =~ "TestAppWeb.Router"
     end
   end
 

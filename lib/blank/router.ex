@@ -21,6 +21,49 @@ defmodule Blank.Router do
       end
   """
 
+  alias Blank.Errors.InvalidConfigError
+
+  @on_mount_type {:or,
+                  [
+                    :atom,
+                    {:tuple, [:atom, :atom]},
+                    {:list, {:or, [:atom, {:tuple, [:atom, :atom]}]}}
+                  ]}
+
+  @auth_schema [
+    live_session_name: [
+      type: :atom,
+      default: :blank_redirect_if_user_is_authenticated,
+      doc: "Configures the name of the sign-in live session."
+    ],
+    on_mount: [
+      type: @on_mount_type,
+      default: [],
+      doc: """
+      Declares a custom list of `Phoenix.LiveView.on_mount/1` callbacks to add
+      to the sign-in live session's `Phoenix.LiveView.Router.live_session/3`.
+      A single value may also be declared.
+      """
+    ]
+  ]
+
+  @admin_schema [
+    live_session_name: [
+      type: :atom,
+      default: :blank_admin_panel,
+      doc: "Configures the name of the live session."
+    ],
+    on_mount: [
+      type: @on_mount_type,
+      default: [],
+      doc: """
+      Declares a custom list of `Phoenix.LiveView.on_mount/1` callbacks to add
+      to the admin panel's `Phoenix.LiveView.Router.live_session/3`.
+      A single value may also be declared.
+      """
+    ]
+  ]
+
   @doc """
   Defines the Blank authentication routes.
 
@@ -36,12 +79,7 @@ defmodule Blank.Router do
   These options are generally not required and only needed for some advanced
   setups.
 
-    * `:live_session_name` - Configures the name of the sign-in live session.
-      Defaults to `:blank_redirect_if_user_is_authenticated`
-    * `:on_mount` - Declares a custom list of `Phoenix.LiveView.on_mount/1`
-      callbacks to add to the sign-in live session's
-      `Phoenix.LiveView.Router.live_session/3`. A single value may also be
-      declared.
+  #{NimbleOptions.docs(@auth_schema)}
 
   ## Examples
 
@@ -72,7 +110,7 @@ defmodule Blank.Router do
         path = unquote(path)
 
         {session_name, session_opts} =
-          Blank.Router.__auth_options__(unquote(opts))
+          Blank.Router.__auth_options__(unquote(opts), unquote(__CALLER__.module))
 
         scope path, alias: false, as: false do
           pipe_through [:blank_browser, :redirect_if_user_is_authenticated]
@@ -112,8 +150,10 @@ defmodule Blank.Router do
   end
 
   @doc false
-  @spec __auth_options__(Keyword.t()) :: {atom(), Keyword.t()}
-  def __auth_options__(options) do
+  @spec __auth_options__(Keyword.t(), module()) :: {atom(), Keyword.t()}
+  def __auth_options__(options, caller) do
+    options = validate!(options, @auth_schema, caller, "blank_auth/2")
+
     on_mount =
       Enum.concat(List.wrap(options[:on_mount]), [
         {Blank.Plugs.Auth, :redirect_if_user_is_authenticated},
@@ -121,7 +161,7 @@ defmodule Blank.Router do
       ])
 
     {
-      options[:live_session_name] || :blank_redirect_if_user_is_authenticated,
+      options[:live_session_name],
       [
         root_layout: {Blank.LayoutView, :root},
         layout: {Blank.LayoutView, :basic},
@@ -147,11 +187,7 @@ defmodule Blank.Router do
   These options are generally not required and only needed for some advanced
   setups.
 
-    * `:live_session_name` - Configures the name of the live session. Defaults
-      to `:blank_admin_panel`
-    * `:on_mount` - Declares a custom list of `Phoenix.LiveView.on_mount/1`
-      callbacks to add to the admin panel's `Phoenix.LiveView.Router.live_session/3`.
-      A single value may also be declared.
+  #{NimbleOptions.docs(@admin_schema)}
 
   ## Examples
 
@@ -183,7 +219,7 @@ defmodule Blank.Router do
         import Blank.Audit.Context
 
         {session_name, session_opts} =
-          Blank.Router.__options__(unquote(opts))
+          Blank.Router.__options__(unquote(opts), unquote(__CALLER__.module))
 
         path = unquote(path)
 
@@ -220,6 +256,11 @@ defmodule Blank.Router do
     quote do
       Module.register_attribute(__MODULE__, :blank_admin_modules, accumulate: true)
 
+      # Any macro that requires a blank_auth/1 block reuses the deferred check
+      # by registering its own name in `:blank_auth_required_by`.
+      Module.register_attribute(__MODULE__, :blank_auth_required_by, accumulate: true)
+      @blank_auth_required_by "blank_admin/3"
+
       unless Module.has_attribute?(__MODULE__, :blank_before_compile) do
         Module.register_attribute(__MODULE__, :blank_before_compile,
           accumulate: false,
@@ -247,13 +288,26 @@ defmodule Blank.Router do
   @doc false
   defmacro __before_compile__(env) do
     unless Module.get_attribute(env.module, :blank_auth_prefix) do
-      raise CompileError,
-        file: env.file,
-        line: env.line,
-        description:
-          "blank_admin/3 requires a blank_auth/1 block in this router. " <>
-            "Add blank_auth \"/auth\" (or your chosen path) to the router."
+      require_auth_prefix!(env)
     end
+  end
+
+  @doc false
+  @spec require_auth_prefix!(Macro.Env.t()) :: no_return()
+  def require_auth_prefix!(env) do
+    required_by =
+      env.module
+      |> Module.get_attribute(:blank_auth_required_by)
+      |> List.wrap()
+      |> Enum.reverse()
+      |> Enum.join(", ")
+
+    raise CompileError,
+      file: env.file,
+      line: env.line,
+      description:
+        "#{required_by} requires a blank_auth/1 block in this router. " <>
+          "Add blank_auth \"/auth\" (or your chosen path) to the router."
   end
 
   defp expand_alias({:__aliases__, _, _} = alias, env, macro),
@@ -261,8 +315,25 @@ defmodule Blank.Router do
 
   defp expand_alias(other, _env, _macro), do: other
 
+  defp validate!(options, schema, caller, usage) do
+    case NimbleOptions.validate(options, schema) do
+      {:ok, options} ->
+        options
+
+      {:error, err} ->
+        raise InvalidConfigError.from_nimble(err,
+                caller: caller,
+                module: __MODULE__,
+                usage: usage
+              )
+    end
+  end
+
   @doc false
-  def __options__(options) do
+  @spec __options__(Keyword.t(), module()) :: {atom(), Keyword.t()}
+  def __options__(options, caller) do
+    options = validate!(options, @admin_schema, caller, "blank_admin/3")
+
     on_mount =
       Enum.concat(List.wrap(options[:on_mount]), [
         Blank.Nav,
@@ -272,7 +343,7 @@ defmodule Blank.Router do
       ])
 
     {
-      options[:live_session_name] || :blank_admin_panel,
+      options[:live_session_name],
       [
         on_mount: on_mount,
         root_layout: {Blank.LayoutView, :root}

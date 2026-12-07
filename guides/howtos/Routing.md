@@ -87,6 +87,8 @@ Declares custom `Phoenix.LiveView.on_mount/1` callbacks for the sign-in LiveView
 blank_auth "/auth", on_mount: [MyAppWeb.SignInHook]
 ```
 
+`blank_auth` validates its options against a NimbleOptions schema at compile time, so an unknown or malformed option fails compilation with `Blank.Errors.InvalidConfigError` naming the router module. The same check applies to `blank_admin` (see below).
+
 ### A custom sign-in path
 
 The default ueberauth base path is `/auth`. When you mount `blank_auth` at another path, set ueberauth's `:base_path` to the same path:
@@ -142,6 +144,8 @@ end
 ```
 
 A common use case is loading the current user from the session — see [Integration with Phoenix auth](#integration-with-phoenix-auth) below.
+
+`blank_admin` validates its options against a NimbleOptions schema at compile time, so an unknown or malformed option fails compilation with `Blank.Errors.InvalidConfigError` naming the router module.
 
 ## Multiple `blank_admin` blocks
 
