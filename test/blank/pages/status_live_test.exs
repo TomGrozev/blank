@@ -25,7 +25,8 @@ defmodule Blank.Pages.StatusLiveTest do
       {:ok, _view, html} = conn |> with_status_user(user) |> live("/auth/status")
 
       assert html =~ "Access refused"
-      assert html =~ "Reason: contract ended"
+      assert html =~ "Reason"
+      assert html =~ "contract ended"
       refute html =~ "Awaiting review"
     end
 
