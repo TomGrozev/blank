@@ -24,6 +24,7 @@ jobs:
             elixir: "1.18.1"
           - otp: "28.5.0.5"
             elixir: "1.20.3"
+            current: true
 
     steps:
       - uses: actions/checkout@v4
@@ -44,7 +45,12 @@ jobs:
       - run: mix credo
       - run: mix doctor --summary
       - run: mix sobelow
-      - run: mix xref graph --format cycles --fail-above 0
+      # Elixir 1.18's tracker counts the `__MODULE__.Any` alias that `defprotocol` expands in
+      # its body as a compile-time dependency on the protocol's `Any` implementation, which
+      # puts lib/blank/schema.ex -> lib/blank/schema/any.ex (compile) into a cycle; 1.19+
+      # no longer records that edge. The floor leg still compiles and runs the tests.
+      - if: matrix.current
+        run: mix xref graph --format cycles --fail-above 0
       - run: mix hex.audit
       - run: mix deps.audit
       - run: mix test --cover
