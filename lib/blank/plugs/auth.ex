@@ -109,19 +109,6 @@ defmodule Blank.Plugs.Auth do
   @remember_me_options [sign: true, max_age: @max_age, same_site: "Lax"]
 
   @doc """
-  Blocks a user who is not active before a session is issued.
-
-  Returns `nil` for an active user. Otherwise it puts the user's id in the
-  session under `:blank_status_user_id` and redirects to the sign-in status
-  page, which is the `blank_auth` path plus `/status`.
-  """
-  @spec block_inactive_user(Plug.Conn.t(), Blank.Accounts.User.t()) ::
-          Plug.Conn.t() | nil
-  def block_inactive_user(_conn, %Blank.Accounts.User{} = _user) do
-    raise "not implemented"
-  end
-
-  @doc """
   Logs the user in.
 
   It renews the session ID and clears the whole session
@@ -132,9 +119,29 @@ defmodule Blank.Plugs.Auth do
   so LiveView sessions are identified and automatically
   disconnected on log out. The line can be safely removed
   if you are not using LiveView.
+
+  A user who is not `:active` gets no session. They are sent to the sign-in
+  status page instead, which tells them whether they await review or were
+  refused, with the reason.
   """
   @spec log_in(Plug.Conn.t(), map(), map()) :: Plug.Conn.t()
-  def log_in(conn, user, params \\ %{}) do
+  def log_in(conn, user, params \\ %{})
+
+  def log_in(conn, %Blank.Accounts.User{status: :active} = user, params) do
+    log_in_active(conn, user, params)
+  end
+
+  def log_in(conn, %Blank.Accounts.User{} = user, _params) do
+    redirect_to_status_page(conn, user)
+  end
+
+  # The status page re-reads the user and the newest status change, so the
+  # session carries only the user id. No token is issued on this path.
+  defp redirect_to_status_page(_conn, %Blank.Accounts.User{}) do
+    raise "not implemented"
+  end
+
+  defp log_in_active(conn, user, params) do
     audit_params = %{
       email: user.email,
       type: if(is_nil(user.provider), do: "local", else: "ueberauth"),
