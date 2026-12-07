@@ -45,6 +45,7 @@ defmodule Blank.Nav do
           {:cont, Phoenix.LiveView.Socket.t()}
   def on_mount(:default, _params, _session, socket) do
     prefix = socket.router.__blank_prefix__()
+    auth_prefix = socket.router.__blank_auth_prefix__()
     modules = socket.router.__blank_modules__()
 
     dynamic_links = Enum.map(modules, &generate_link_definition(socket, prefix, &1))
@@ -63,6 +64,7 @@ defmodule Blank.Nav do
      socket
      |> attach_hook(:active_tab, :handle_params, &set_active_tab/3)
      |> assign(:path_prefix, prefix)
+     |> assign(:auth_path_prefix, auth_prefix)
      |> assign(:main_links, main_links)
      |> assign(:bottom_links, bottom_links)}
   end

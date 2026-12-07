@@ -30,7 +30,7 @@ defmodule Blank.Controllers.SessionController do
       |> put_flash(:info, info)
       |> Auth.log_in(user, user_params)
     else
-      prefix = conn.private.phoenix_router.__blank_prefix__()
+      auth_prefix = conn.private.phoenix_router.__blank_auth_prefix__()
 
       audit_context = conn.assigns[:audit_context] || AuditLog.system()
 
@@ -44,7 +44,7 @@ defmodule Blank.Controllers.SessionController do
       conn
       |> put_flash(:error, "Invalid email or password")
       |> put_flash(:email, String.slice(email, 0, 160))
-      |> redirect(to: Path.join(prefix, "/log_in"))
+      |> redirect(to: Path.join(auth_prefix, "/log_in"))
     end
   end
 

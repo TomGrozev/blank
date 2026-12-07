@@ -140,14 +140,14 @@ defmodule Blank.Authorization.OnMountTest do
 
   describe "router on_mount chain" do
     test "includes {Blank.Authorization, :authorize} as last built-in hook" do
-      {_name, opts} = Blank.Router.__options__([])
+      {_name, opts} = Blank.Router.__options__([], TestAppWeb.Router)
       on_mount = Keyword.fetch!(opts, :on_mount)
 
       assert {Blank.Authorization, :authorize} in on_mount
     end
 
     test "authorize hook comes after ensure_authenticated and Audit.Context" do
-      {_name, opts} = Blank.Router.__options__([])
+      {_name, opts} = Blank.Router.__options__([], TestAppWeb.Router)
       on_mount = Keyword.fetch!(opts, :on_mount)
 
       auth_idx = Enum.find_index(on_mount, &(&1 == {Blank.Plugs.Auth, :ensure_authenticated}))

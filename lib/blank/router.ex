@@ -2,7 +2,7 @@ defmodule Blank.Router do
   @moduledoc """
   Provides routing options for blank admin panel.
 
-  The two macros in this function are merely wrappers around regular Phoenix
+  The three macros in this module are merely wrappers around regular Phoenix
   routing. Below is an example of how it can be used.
 
       defmodule MyAppWeb.Router do
@@ -13,11 +13,162 @@ defmodule Blank.Router do
           pipe_through [:browser]
         end
 
+        blank_auth "/auth"
+
         blank_admin "/admin" do
           admin_page("/products", MyAppWeb.Admin.ProductsLive)
         end
       end
   """
+
+  alias Blank.Errors.InvalidConfigError
+
+  @on_mount_type {:or,
+                  [
+                    :atom,
+                    {:tuple, [:atom, :atom]},
+                    {:list, {:or, [:atom, {:tuple, [:atom, :atom]}]}}
+                  ]}
+
+  @auth_schema [
+    live_session_name: [
+      type: :atom,
+      default: :blank_redirect_if_user_is_authenticated,
+      doc: "Configures the name of the sign-in live session."
+    ],
+    on_mount: [
+      type: @on_mount_type,
+      default: [],
+      doc: """
+      Declares a custom list of `Phoenix.LiveView.on_mount/1` callbacks to add
+      to the sign-in live session's `Phoenix.LiveView.Router.live_session/3`.
+      A single value may also be declared.
+      """
+    ]
+  ]
+
+  @admin_schema [
+    live_session_name: [
+      type: :atom,
+      default: :blank_admin_panel,
+      doc: "Configures the name of the live session."
+    ],
+    on_mount: [
+      type: @on_mount_type,
+      default: [],
+      doc: """
+      Declares a custom list of `Phoenix.LiveView.on_mount/1` callbacks to add
+      to the admin panel's `Phoenix.LiveView.Router.live_session/3`.
+      A single value may also be declared.
+      """
+    ]
+  ]
+
+  @doc """
+  Defines the Blank authentication routes.
+
+  Expects the `path` the sign-in routes will be mounted at. You can then link
+  to the sign-in page directly.
+
+      <a href={~p"/auth/log_in"}>Sign in</a>
+
+  A router that uses `blank_admin/3` must also use this macro.
+
+  ## Options
+
+  These options are generally not required and only needed for some advanced
+  setups.
+
+  #{NimbleOptions.docs(@auth_schema)}
+
+  ## Examples
+
+      defmodule MyAppWeb.Router do
+        ...
+
+        blank_auth "/auth"
+
+        ...
+      end
+
+  """
+  @spec blank_auth(String.t(), Keyword.t()) :: Macro.t()
+  defmacro blank_auth(path, opts \\ []) do
+    opts =
+      if Macro.quoted_literal?(opts) do
+        Macro.prewalk(opts, &expand_alias(&1, __CALLER__, {:blank_auth, 2}))
+      else
+        opts
+      end
+
+    scope =
+      quote do
+        import Phoenix.LiveView.Router
+        import Blank.Plugs.Auth
+        import Blank.Audit.Context
+
+        path = unquote(path)
+
+        {session_name, session_opts} =
+          Blank.Router.__auth_options__(unquote(opts), unquote(__CALLER__.module))
+
+        scope path, alias: false, as: false do
+          pipe_through [:blank_browser, :redirect_if_user_is_authenticated]
+
+          live_session session_name, session_opts do
+            live("/log_in", Blank.Pages.LoginLive, :new)
+          end
+
+          post "/log_in", Blank.Controllers.SessionController, :create
+          get("/:provider", Ueberauth, :request, as: :ueberauth)
+
+          get(
+            "/:provider/callback",
+            Blank.Controllers.UeberauthCallbackController,
+            :callback
+          )
+        end
+
+        scope path, alias: false, as: false do
+          pipe_through [:blank_browser, :require_authenticated_user]
+
+          delete "/log_out", Blank.Controllers.SessionController, :delete
+        end
+      end
+
+    quote do
+      unquote(scope)
+
+      unless Module.get_attribute(__MODULE__, :blank_auth_prefix) do
+        @blank_auth_prefix Phoenix.Router.scoped_path(__MODULE__, path)
+                           |> String.replace_suffix("/", "")
+
+        @doc false
+        def __blank_auth_prefix__, do: @blank_auth_prefix
+      end
+    end
+  end
+
+  @doc false
+  @spec __auth_options__(Keyword.t(), module()) :: {atom(), Keyword.t()}
+  def __auth_options__(options, caller) do
+    options = validate!(options, @auth_schema, caller, "blank_auth/2")
+
+    on_mount =
+      Enum.concat(List.wrap(options[:on_mount]), [
+        {Blank.Plugs.Auth, :redirect_if_user_is_authenticated},
+        Blank.Audit.Context
+      ])
+
+    {
+      options[:live_session_name],
+      [
+        root_layout: {Blank.LayoutView, :root},
+        layout: {Blank.LayoutView, :basic},
+        on_mount: on_mount
+      ]
+    }
+  end
 
   @doc """
   Defines the Blank routes.
@@ -36,11 +187,7 @@ defmodule Blank.Router do
   These options are generally not required and only needed for some advanced
   setups.
 
-    * `:live_session_name` - Configures the name of the live session. Defaults
-      to `:blank_admin_panel`
-    * `:on_mount` - Declares a custom list of `Phoenix.LiveView.on_mount/1`
-      callbacks to add to the admin panel's `Phoenix.LiveView.Router.live_session/3`.
-      A single value may also be declared.
+  #{NimbleOptions.docs(@admin_schema)}
 
   ## Examples
 
@@ -60,7 +207,7 @@ defmodule Blank.Router do
   defmacro blank_admin(path, opts \\ [], do: block) do
     opts =
       if Macro.quoted_literal?(opts) do
-        Macro.prewalk(opts, &expand_alias(&1, __CALLER__))
+        Macro.prewalk(opts, &expand_alias(&1, __CALLER__, {:blank_admin, 3}))
       else
         opts
       end
@@ -72,7 +219,7 @@ defmodule Blank.Router do
         import Blank.Audit.Context
 
         {session_name, session_opts} =
-          Blank.Router.__options__(unquote(opts))
+          Blank.Router.__options__(unquote(opts), unquote(__CALLER__.module))
 
         path = unquote(path)
 
@@ -85,29 +232,6 @@ defmodule Blank.Router do
           plug :put_secure_browser_headers
           plug :fetch_current_user
           plug :fetch_audit_context
-        end
-
-        scope path, alias: false, as: false do
-          pipe_through [:blank_browser, :redirect_if_user_is_authenticated]
-
-          live_session :blank_redirect_if_user_is_authenticated,
-            root_layout: {Blank.LayoutView, :root},
-            layout: {Blank.LayoutView, :basic},
-            on_mount: [
-              {Blank.Plugs.Auth, :redirect_if_user_is_authenticated},
-              Blank.Audit.Context
-            ] do
-            live("/log_in", Blank.Pages.LoginLive, :new)
-          end
-
-          post "/log_in", Blank.Controllers.SessionController, :create
-          get("/auth/:provider", Ueberauth, :request, as: :ueberauth)
-
-          get(
-            "/auth/:provider/callback",
-            Blank.Controllers.UeberauthCallbackController,
-            :callback
-          )
         end
 
         scope path, alias: false, as: false do
@@ -126,13 +250,25 @@ defmodule Blank.Router do
 
             unquote(block)
           end
-
-          delete "/log_out", Blank.Controllers.SessionController, :delete
         end
       end
 
     quote do
       Module.register_attribute(__MODULE__, :blank_admin_modules, accumulate: true)
+
+      # Any macro that requires a blank_auth/1 block reuses the deferred check
+      # by registering its own name in `:blank_auth_required_by`.
+      Module.register_attribute(__MODULE__, :blank_auth_required_by, accumulate: true)
+      @blank_auth_required_by "blank_admin/3"
+
+      unless Module.has_attribute?(__MODULE__, :blank_before_compile) do
+        Module.register_attribute(__MODULE__, :blank_before_compile,
+          accumulate: false,
+          persist: false
+        )
+
+        @before_compile Blank.Router
+      end
 
       unquote(scope)
 
@@ -149,15 +285,57 @@ defmodule Blank.Router do
     end
   end
 
-  defp expand_alias({:__aliases__, _, _} = alias, env),
-    do: Macro.expand(alias, %{env | function: {:blank_admin, 2}})
-
-  defp expand_alias(other, _env), do: other
+  @doc false
+  defmacro __before_compile__(env) do
+    unless Module.get_attribute(env.module, :blank_auth_prefix) do
+      require_auth_prefix!(env)
+    end
+  end
 
   @doc false
-  def __options__(options) do
+  @spec require_auth_prefix!(Macro.Env.t()) :: no_return()
+  def require_auth_prefix!(env) do
+    required_by =
+      env.module
+      |> Module.get_attribute(:blank_auth_required_by)
+      |> List.wrap()
+      |> Enum.reverse()
+      |> Enum.join(", ")
+
+    raise CompileError,
+      file: env.file,
+      line: env.line,
+      description:
+        "#{required_by} requires a blank_auth/1 block in this router. " <>
+          "Add blank_auth \"/auth\" (or your chosen path) to the router."
+  end
+
+  defp expand_alias({:__aliases__, _, _} = alias, env, macro),
+    do: Macro.expand(alias, %{env | function: macro})
+
+  defp expand_alias(other, _env, _macro), do: other
+
+  defp validate!(options, schema, caller, usage) do
+    case NimbleOptions.validate(options, schema) do
+      {:ok, options} ->
+        options
+
+      {:error, err} ->
+        raise InvalidConfigError.from_nimble(err,
+                caller: caller,
+                module: __MODULE__,
+                usage: usage
+              )
+    end
+  end
+
+  @doc false
+  @spec __options__(Keyword.t(), module()) :: {atom(), Keyword.t()}
+  def __options__(options, caller) do
+    options = validate!(options, @admin_schema, caller, "blank_admin/3")
+
     on_mount =
-      Enum.concat(options[:on_mount] || [], [
+      Enum.concat(List.wrap(options[:on_mount]), [
         Blank.Nav,
         {Blank.Plugs.Auth, :ensure_authenticated},
         Blank.Audit.Context,
@@ -165,7 +343,7 @@ defmodule Blank.Router do
       ])
 
     {
-      options[:live_session_name] || :blank_admin_panel,
+      options[:live_session_name],
       [
         on_mount: on_mount,
         root_layout: {Blank.LayoutView, :root}

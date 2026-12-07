@@ -52,7 +52,7 @@ defmodule Blank.Pages.ProfileLive do
           <.simple_form
             for={@password_form}
             id="password_form"
-            action={Path.join(@path_prefix, "/log_in?_action=password_updated")}
+            action={Path.join(@auth_path_prefix, "/log_in?_action=password_updated")}
             method="post"
             phx-change="validate-password"
             phx-submit="update-password"

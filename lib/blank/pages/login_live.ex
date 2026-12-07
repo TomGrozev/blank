@@ -23,7 +23,7 @@ defmodule Blank.Pages.LoginLive do
               for={@form}
               id="login_form"
               class="space-y-6"
-              action={Path.join(@prefix, "/log_in")}
+              action={Path.join(@auth_path_prefix, "/log_in")}
               phx-update="ignore"
             >
               <.input
@@ -75,7 +75,7 @@ defmodule Blank.Pages.LoginLive do
               <div class="space-y-3">
                 <%= for {provider, _strategy} <- @ueberauth_providers do %>
                   <a
-                    href={Path.join(@prefix, "/auth/#{provider}")}
+                    href={Path.join(@auth_path_prefix, "#{provider}")}
                     class="btn btn-outline w-full normal-case gap-2"
                   >
                     {"Sign in with " <> Blank.Ueberauth.provider_display_name(provider)}
@@ -100,7 +100,7 @@ defmodule Blank.Pages.LoginLive do
 
   @impl true
   def mount(_params, _session, socket) do
-    prefix = socket.router.__blank_prefix__()
+    auth_prefix = socket.router.__blank_auth_prefix__()
     email = Phoenix.Flash.get(socket.assigns.flash, :email)
     form = to_form(%{"email" => email}, as: "user")
 
@@ -117,7 +117,7 @@ defmodule Blank.Pages.LoginLive do
     {:ok,
      socket
      |> assign(:form, form)
-     |> assign(:prefix, prefix)
+     |> assign(:auth_path_prefix, auth_prefix)
      |> assign(:local_auth_enabled, local_auth_enabled?)
      |> assign(:ueberauth_providers, ueberauth_providers), temporary_assigns: [form: form]}
   end

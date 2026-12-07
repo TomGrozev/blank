@@ -1,6 +1,7 @@
 defmodule TestAppWeb.TestNavRouter do
   @moduledoc false
   def __blank_prefix__, do: "/admin"
+  def __blank_auth_prefix__, do: "/auth"
   def __blank_modules__, do: [{"/posts", TestAppWeb.Admin.PostLive}]
 end
 
@@ -39,6 +40,7 @@ defmodule Blank.NavTest do
     assert is_list(socket.assigns.main_links)
     assert is_list(socket.assigns.bottom_links)
     assert socket.assigns.path_prefix == "/admin"
+    assert socket.assigns.auth_path_prefix == "/auth"
   end
 
   test "on_mount/4 main_links includes Home and dynamic admin pages" do

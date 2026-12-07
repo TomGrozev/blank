@@ -23,7 +23,7 @@ defmodule Blank.AuthFlowTest do
   defp build_ueberauth_conn(assigns \\ %{}) do
     provider = Map.get(assigns, :_provider, "google")
 
-    Plug.Test.conn(:get, "/admin/auth/google/callback")
+    Plug.Test.conn(:get, "/auth/google/callback")
     |> Map.update!(:params, fn _ -> %{"provider" => provider} end)
     |> Plug.Test.init_test_session(%{})
     |> fetch_flash()
@@ -61,13 +61,24 @@ defmodule Blank.AuthFlowTest do
     }
   end
 
+  # Without configured providers, `maybe_run_ueberauth/1` leaves the conn alone,
+  # so the controller takes its fallback clause instead of Ueberauth's CSRF failure.
+  defp with_no_ueberauth_providers(fun) do
+    original = Application.get_env(:ueberauth, Ueberauth, [])
+
+    on_exit(fn -> Application.put_env(:ueberauth, Ueberauth, original) end)
+
+    Application.put_env(:ueberauth, Ueberauth, providers: [])
+    fun.()
+  end
+
   # ── SessionController.create/2 ──
 
   describe "SessionController.create/2" do
     test "with valid credentials redirects to user home and sets session token", %{conn: conn} do
       conn =
         conn
-        |> post("/admin/log_in", %{
+        |> post("/auth/log_in", %{
           "user" => %{"email" => @valid_email, "password" => @valid_password}
         })
 
@@ -85,7 +96,7 @@ defmodule Blank.AuthFlowTest do
 
       conn =
         conn
-        |> post("/admin/log_in", %{
+        |> post("/auth/log_in", %{
           "user" => %{"email" => @valid_email, "password" => @valid_password}
         })
 
@@ -97,7 +108,7 @@ defmodule Blank.AuthFlowTest do
     test "with the password_updated action, redirects to profile settings", %{conn: conn} do
       conn =
         conn
-        |> post("/admin/log_in", %{
+        |> post("/auth/log_in", %{
           "_action" => "password_updated",
           "user" => %{"email" => @valid_email, "password" => @valid_password}
         })
@@ -110,25 +121,25 @@ defmodule Blank.AuthFlowTest do
     test "with invalid credentials redirects to /log_in with error flash", %{conn: conn} do
       conn =
         conn
-        |> post("/admin/log_in", %{
+        |> post("/auth/log_in", %{
           "user" => %{"email" => @valid_email, "password" => "wrongpassword"}
         })
 
       assert %{status: 302} = conn
       location = get_resp_header(conn, "location") |> List.first()
-      assert location == "/admin/log_in"
+      assert location == "/auth/log_in"
     end
 
     test "with invalid email redirects to /log_in", %{conn: conn} do
       conn =
         conn
-        |> post("/admin/log_in", %{
+        |> post("/auth/log_in", %{
           "user" => %{"email" => "unknown@example.com", "password" => @valid_password}
         })
 
       assert %{status: 302} = conn
       location = get_resp_header(conn, "location") |> List.first()
-      assert location == "/admin/log_in"
+      assert location == "/auth/log_in"
     end
   end
 
@@ -139,7 +150,7 @@ defmodule Blank.AuthFlowTest do
       conn =
         conn
         |> log_in_user(user)
-        |> delete("/admin/log_out")
+        |> delete("/auth/log_out")
 
       assert %{status: 302} = conn
       location = get_resp_header(conn, "location") |> List.first()
@@ -172,7 +183,7 @@ defmodule Blank.AuthFlowTest do
 
       assert %{status: 302} = conn
       location = get_resp_header(conn, "location") |> List.first()
-      assert location == "/admin/log_in"
+      assert location == "/auth/log_in"
     end
   end
 
@@ -180,7 +191,7 @@ defmodule Blank.AuthFlowTest do
 
   describe "Auth.redirect_if_user_is_authenticated/2" do
     test "when no user, allows through to login page", %{conn: conn} do
-      conn = get(conn, "/admin/log_in")
+      conn = get(conn, "/auth/log_in")
       assert html_response(conn, 200) =~ "Sign in to Blank admin"
     end
 
@@ -188,7 +199,7 @@ defmodule Blank.AuthFlowTest do
       conn =
         conn
         |> log_in_user(user)
-        |> get("/admin/log_in")
+        |> get("/auth/log_in")
 
       assert %{status: 302} = conn
       location = get_resp_header(conn, "location") |> List.first()
@@ -204,7 +215,7 @@ defmodule Blank.AuthFlowTest do
 
       assert %{status: 302} = conn
       location = get_resp_header(conn, "location") |> List.first()
-      assert location == "/admin/log_in"
+      assert location == "/auth/log_in"
     end
 
     test "when user is authenticated, allows through", %{conn: conn, user: user} do
@@ -224,7 +235,7 @@ defmodule Blank.AuthFlowTest do
       # Use the router to set up a conn with proper session and pipeline
       conn =
         conn
-        |> post("/admin/log_in", %{
+        |> post("/auth/log_in", %{
           "user" => %{"email" => @valid_email, "password" => @valid_password}
         })
 
@@ -237,7 +248,7 @@ defmodule Blank.AuthFlowTest do
     test "with remember_me cookie", %{conn: conn, user: _user} do
       conn =
         conn
-        |> post("/admin/log_in", %{
+        |> post("/auth/log_in", %{
           "user" => %{
             "email" => @valid_email,
             "password" => @valid_password,
@@ -271,7 +282,7 @@ defmodule Blank.AuthFlowTest do
         conn
         |> recycle()
         |> log_in_user(user)
-        |> delete("/admin/log_out")
+        |> delete("/auth/log_out")
 
       assert %{status: 302} = conn
       location = get_resp_header(conn, "location") |> List.first()
@@ -431,7 +442,7 @@ defmodule Blank.AuthFlowTest do
 
       assert %{status: 302} = conn
       location = get_resp_header(conn, "location") |> List.first()
-      assert location == "/admin/log_in"
+      assert location == "/auth/log_in"
     end
 
     test "emits accounts.login_failed audit event with provider and reason" do
@@ -455,26 +466,30 @@ defmodule Blank.AuthFlowTest do
 
   describe "UeberauthCallbackController.callback/2 — edge cases" do
     test "fallback clause when no auth or failure assigns" do
-      conn =
-        build_ueberauth_conn()
-        |> UeberauthCallbackController.callback(%{"provider" => "google"})
+      with_no_ueberauth_providers(fn ->
+        conn =
+          build_ueberauth_conn()
+          |> UeberauthCallbackController.callback(%{"provider" => "google"})
 
-      assert %{status: 302} = conn
-      location = get_resp_header(conn, "location") |> List.first()
-      assert location == "/admin/log_in"
+        assert %{status: 302} = conn
+        location = get_resp_header(conn, "location") |> List.first()
+        assert location == "/auth/log_in"
+      end)
     end
 
     test "fallback clause emits login_failed audit event" do
-      conn =
-        build_ueberauth_conn()
-        |> UeberauthCallbackController.callback(%{"provider" => "google"})
+      with_no_ueberauth_providers(fn ->
+        conn =
+          build_ueberauth_conn()
+          |> UeberauthCallbackController.callback(%{"provider" => "google"})
 
-      assert %{status: 302} = conn
+        assert %{status: 302} = conn
 
-      logs = Audit.list_all(where: [action: "accounts.login_failed"])
-      google_logs = Enum.filter(logs, fn log -> log.params["provider"] == "google" end)
-      assert !Enum.empty?(google_logs)
-      assert hd(google_logs).params["reason"] == "unknown error"
+        logs = Audit.list_all(where: [action: "accounts.login_failed"])
+        google_logs = Enum.filter(logs, fn log -> log.params["provider"] == "google" end)
+        assert !Enum.empty?(google_logs)
+        assert hd(google_logs).params["reason"] == "unknown error"
+      end)
     end
 
     test "failure with multiple error messages joins them" do

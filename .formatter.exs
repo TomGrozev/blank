@@ -1,7 +1,9 @@
 locals_without_parens = [
   attr: 2,
   attr: 3,
-  admin_page: 2
+  admin_page: 2,
+  blank_auth: 1,
+  blank_auth: 2
 ]
 
 [

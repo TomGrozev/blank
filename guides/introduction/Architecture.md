@@ -31,11 +31,13 @@ Each layer is independent — the AdminPage layer consumes schemas and fields, b
 ├──────────────────────────────────────────────────────────────────────┤
 │  Router                                                                │
 │  │                                                                     │
+│  ├─ blank_auth "/auth" ───── Sign-in page, ueberauth, sign-out        │
+│  │                                                                     │
 │  ├─ blank_admin "/admin" ─┬─ AdminPage (User)      index / show /     │
 │  │                        ├─ AdminPage (Order)      edit  / new  /    │
 │  │                        ├─ AdminPage (Product)    import / export    │
-│  │                        └─ Built-in pages ── Login, Profile,        │
-│  │                                              Settings, Audit       │
+│  │                        └─ Built-in pages ── Profile, Settings,     │
+│  │                                              Audit, Users          │
 │  │                                                                     │
 │  └─ Your application routes                                            │
 ├──────────────────────────────────────────────────────────────────────┤
@@ -55,19 +57,25 @@ Each layer is independent — the AdminPage layer consumes schemas and fields, b
 
 ## Routing layer
 
-Two macros in `Blank.Router` wire the admin panel into your Phoenix router.
+Three macros in `Blank.Router` wire the admin panel into your Phoenix router.
+
+### `blank_auth`
+
+`blank_auth "/auth"` installs the sign-in routes: the login page (`/auth/log_in`), password session creation, the ueberauth request and callback (`/auth/:provider` and `/auth/:provider/callback`), and sign-out (`/auth/log_out`). A signed-out user who opens a protected page is redirected to the login page.
+
+The macro creates an unauthenticated scope that pipes through `redirect_if_user_is_authenticated`, so a signed-in user who opens the sign-in page is bounced to the dashboard. It accepts custom `:live_session_name` and `:on_mount` values. The sign-in routes use Blank's `:blank_browser` pipeline, which sets up session fetching, CSRF protection, the root layout, current user loading, and audit context initialization.
+
+`blank_admin` requires `blank_auth`. A router that mounts `blank_admin` without `blank_auth` fails to compile. The old sign-in routes under the admin prefix return 404, with no alias.
 
 ### `blank_admin`
 
-`blank_admin "/admin"` installs the admin panel **shell** — it is the entry point and scaffolding that every admin panel needs:
+`blank_admin "/admin"` installs the admin panel **shell**: it is the entry point and scaffolding that every admin panel needs.
 
-- **Authentication routes** — `/admin/log_in` (GET + POST), `/admin/auth/:provider` and callback (Ueberauth), `/admin/log_out` (DELETE)
-- **Built-in pages** — Home (dashboard), Profile, Settings, Audit viewer, and the built-in `Blank.Pages.UsersLive` for managing admins
-- **Download routes** — `/admin/download`, `/admin/qrcode` for export file downloads
-- **A Phoenix pipeline** (`:blank_browser`) that sets up session fetching, CSRF protection, the root layout, current user loading, and audit context initialization
-- **Two LiveView sessions**: an unauthenticated one (login page) and an authenticated one (everything else) mounted with `on_mount` hooks for auth enforcement, navigation, and authorization
+- **Built-in pages**: Home (dashboard), Profile, Settings, Audit viewer, and the built-in `Blank.Pages.UsersLive` for managing admins
+- **Download routes**: `/admin/download`, `/admin/qrcode` for export file downloads
+- **An authenticated LiveView session** mounted with `on_mount` hooks for auth enforcement, navigation, and authorization
 
-The built-in pages and routes are **always installed** — they cannot be disabled. After the shell is wired, you declare resource pages inside the `blank_admin` block.
+The built-in pages and routes are **always installed**. They cannot be disabled. After the shell is wired, you declare resource pages inside the `blank_admin` block.
 
 ### `admin_page`
 
@@ -81,7 +89,6 @@ The built-in pages and routes are **always installed** — they cannot be disabl
 | `/products/export` | `:export` | Export format selection modal |
 | `/products/:id` | `:show` | Detail view |
 | `/products/:id/edit` | `:edit` | Edit form |
-| `DELETE /log_out` | — | Signs out and redirects to login |
 
 The router also tracks every registered page in `@blank_admin_modules`, which drives the sidebar navigation.
 
@@ -233,11 +240,11 @@ Blank supports two authentication modes, configured independently:
 ### Login flow
 
 ```
-User visits /admin/log_in
+User visits /auth/log_in
          │
          ├─ Local login enabled?
          │     ├─ Yes ── Render email + password form
-         │     │           POST /admin/log_in
+         │     │           POST /auth/log_in
          │     │           │
          │     │           ├─ Valid creds ── Create session token
          │     │           │                   Run role mapper (if configured)
@@ -247,14 +254,14 @@ User visits /admin/log_in
          │     └─ No ──── Render Ueberauth provider buttons
          │                 Click provider
          │                 │
-         │                 ├─ /admin/auth/:provider
-         │                 └─ /admin/auth/:provider/callback
+         │                 ├─ /auth/:provider
+         │                 └─ /auth/:provider/callback
          │                       │
          │                       ├─ Success ── Find or create user
          │                       │                Run role mapper
          │                       │                Create session token
          │                       │                Redirect to /admin
-         │                       └─ Failure ── Redirect to /admin/log_in with error
+         │                       └─ Failure ── Redirect to /auth/log_in with error
          │
 Session stored in `blank_users_tokens` table.
 ```

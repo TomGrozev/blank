@@ -22,6 +22,9 @@ defmodule DemoAppWeb.Router do
     get "/", PageController, :index
   end
 
+  # Blank authentication routes
+  blank_auth "/auth"
+
   # Blank admin panel routes
   blank_admin "/admin" do
     admin_page "/users", DemoAppWeb.Admin.UserPage

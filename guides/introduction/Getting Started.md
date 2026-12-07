@@ -100,13 +100,15 @@ defmodule MyAppWeb.Router do
     pipe_through [:browser]
   end
 
+  blank_auth "/auth"
+
   blank_admin "/admin" do
     admin_page "/products", MyAppWeb.Admin.ProductsLive
   end
 end
 ```
 
-See `Blank.Router` for advanced options like custom `on_mount` callbacks and live session names.
+`blank_auth` mounts the sign-in routes. `blank_admin` requires it and fails to compile without it. See `Blank.Router` for advanced options like custom `on_mount` callbacks and live session names.
 
 ### 6. Create an admin page module
 
@@ -172,12 +174,15 @@ See `Blank.AdminPage` for the full option reference and callback documentation.
 
 ## Routing
 
-Blank provides two router macros:
+Blank provides three router macros:
 
-- **`blank_admin/3`** — mounts the admin panel at the given path prefix. All admin pages and built-in routes (login, audit, settings) live under this prefix.
-- **`admin_page/2`** — registers an admin page module at a specific path within the admin panel.
+- **`blank_auth/1`**: mounts the sign-in routes at the given path prefix.
+- **`blank_admin/3`**: mounts the admin panel at the given path prefix. All admin pages and built-in routes (audit, settings) live under this prefix. It requires `blank_auth`.
+- **`admin_page/2`**: registers an admin page module at a specific path within the admin panel.
 
 ```elixir
+blank_auth "/auth"
+
 blank_admin "/admin" do
   admin_page "/posts", MyAppWeb.Admin.PostsLive
   admin_page "/products", MyAppWeb.Admin.ProductsLive

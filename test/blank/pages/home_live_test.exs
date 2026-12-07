@@ -13,6 +13,7 @@ defmodule Blank.Pages.HomeLiveTest do
     assert html =~ "Dashboard"
     assert html =~ "Past Activity"
     assert html =~ "Active Users"
+    assert html =~ "/auth/log_out"
   end
 
   describe "toggle-all-presences" do

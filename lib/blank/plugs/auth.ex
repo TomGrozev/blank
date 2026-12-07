@@ -323,7 +323,7 @@ defmodule Blank.Plugs.Auth do
 
   def on_mount(:ensure_authenticated, _params, session, socket) do
     socket = mount_current_user(socket, session)
-    prefix = socket.router.__blank_prefix__()
+    auth_prefix = socket.router.__blank_auth_prefix__()
 
     if socket.assigns.current_user do
       {:cont, socket}
@@ -331,7 +331,7 @@ defmodule Blank.Plugs.Auth do
       socket =
         socket
         |> Phoenix.LiveView.put_flash(:error, "You must log in to access this page.")
-        |> Phoenix.LiveView.redirect(to: Path.join(prefix, "log_in"))
+        |> Phoenix.LiveView.redirect(to: Path.join(auth_prefix, "log_in"))
 
       {:halt, socket}
     end
@@ -397,7 +397,7 @@ defmodule Blank.Plugs.Auth do
   """
   @spec require_authenticated_user(Plug.Conn.t(), keyword()) :: Plug.Conn.t()
   def require_authenticated_user(conn, _opts) do
-    prefix = conn.private.phoenix_router.__blank_prefix__()
+    auth_prefix = conn.private.phoenix_router.__blank_auth_prefix__()
 
     if conn.assigns[:current_user] do
       conn
@@ -405,7 +405,7 @@ defmodule Blank.Plugs.Auth do
       conn
       |> put_flash(:error, "You must log in to access this page.")
       |> maybe_store_return_to()
-      |> redirect(to: Path.join(prefix, "log_in"))
+      |> redirect(to: Path.join(auth_prefix, "log_in"))
       |> halt()
     end
   end

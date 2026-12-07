@@ -85,7 +85,7 @@ Rerun or restart your asset build after the change.
 
 ### "Login page shows error about missing providers"
 
-**Problem:** The login page at `/admin/log_in` shows a "Authentication methods are not configured" message.
+**Problem:** The login page at `/auth/log_in` shows a "Authentication methods are not configured" message.
 
 **Solution:** Same root cause as above — both local login and ueberauth providers are absent. Check your config:
 
@@ -121,10 +121,10 @@ If you need local login in production but currently have `:disabled`, change it 
 **Solution:** Verify your ueberauth provider configuration:
 
 1. **Check client credentials** — the `client_id` and `client_secret` must match your IdP application registration.
-2. **Check callback URL** — your IdP must be configured to redirect back to `<your-domain>/admin/auth/:provider/callback`.
+2. **Check callback URL** — your IdP must be configured to redirect back to `<your-domain>/auth/:provider/callback`.
 3. **Check the strategy dependency** — the ueberauth strategy package must be in `mix.exs` and installed (`mix deps.get`).
 
-Consult your ueberauth strategy's documentation for provider-specific setup. Blank's callback controller at `/admin/auth/:provider/callback` handles token exchange and user lookup automatically.
+Consult your ueberauth strategy's documentation for provider-specific setup. Blank's callback controller at `/auth/:provider/callback` handles token exchange and user lookup automatically.
 
 ---
 
