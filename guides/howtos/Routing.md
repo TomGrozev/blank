@@ -4,10 +4,11 @@ This guide covers Blank's routing macros — how to mount the admin panel, regis
 
 ## Overview
 
-Blank provides two routing macros you import into your Phoenix Router:
+Blank provides three routing macros you import into your Phoenix Router:
 
-- **`blank_admin`** — Mounts the admin panel shell at a URL prefix. It installs a pipeline, LiveView sessions, built-in pages (dashboard, profile, settings, audit log, user management), and the surrounding scope for your admin pages.
-- **`admin_page`** — Registers an individual Admin Page within a `blank_admin` block. It generates the index, show, new, edit, import, and export routes for a schema.
+- **`blank_auth`**: Mounts the sign-in routes at a URL prefix: the login page, the ueberauth request and callback, and sign-out.
+- **`blank_admin`**: Mounts the admin panel shell at a URL prefix. It installs a pipeline, the authenticated LiveView session, built-in pages (dashboard, profile, settings, audit log, user management), and the surrounding scope for your admin pages. It requires `blank_auth`.
+- **`admin_page`**: Registers an individual Admin Page within a `blank_admin` block. It generates the index, show, new, edit, import, and export routes for a schema.
 
 Under the hood these are thin wrappers around Phoenix's `scope`, `live_session`, and `live` macros. You can mix Blank routes with your existing app routes in the same router.
 
@@ -20,6 +21,8 @@ defmodule MyAppWeb.Router do
   use Phoenix.Router
   import Blank.Router
 
+  blank_auth "/auth"
+
   blank_admin "/admin" do
     admin_page "/products", MyAppWeb.Admin.ProductsLive
   end
@@ -28,8 +31,8 @@ end
 
 This gives you:
 
-- `/admin` — the Dashboard (home) page.
-- `/admin/log_in` and `/admin/log_out` — authentication routes.
+- `/auth/log_in` and `/auth/log_out`: sign-in and sign-out routes.
+- `/admin`: the Dashboard (home) page.
 - `/admin/profile` — the current admin's profile page.
 - `/admin/settings` — app-wide settings (audit log reset, etc.).
 - `/admin/audit` — the audit log viewer.
@@ -39,6 +42,64 @@ This gives you:
 - `/admin/products/import` and `/admin/products/export` — bulk data routes.
 
 Each product route maps to a `live_action` on your `ProductsLive` module: `:index`, `:show`, `:new`, `:edit`, `:import`, or `:export`.
+
+## `blank_auth`
+
+`blank_auth "/auth"` installs the sign-in routes:
+
+| Path | Handler | Purpose |
+|------|---------|---------|
+| `/log_in` | `Blank.Pages.LoginLive` | Sign-in page (email/password or ueberauth) |
+| `/log_in` (POST) | `Blank.Controllers.SessionController` | Session creation |
+| `/:provider` | `Ueberauth` | OAuth provider request |
+| `/:provider/callback` | `Blank.Controllers.UeberauthCallbackController` | OAuth callback |
+| `/log_out` (DELETE) | `Blank.Controllers.SessionController` | Session destruction |
+
+A signed-out user who opens a page under `blank_admin` is redirected to the login page at this prefix.
+
+`blank_admin` requires `blank_auth`. A router that mounts `blank_admin` without `blank_auth` fails to compile, and the error names the missing macro. The check runs at the end of module compilation, so the two macros can appear in either order.
+
+`blank_auth` uses the `:blank_browser` pipeline and the admin prefix that `blank_admin` installs, so mount it together with `blank_admin`.
+
+The old sign-in routes under the admin prefix are gone. The login page, the ueberauth request and callback, and sign-out return 404 there, with no alias; they exist only under the `blank_auth` prefix. Hosts must re-register their IdP redirect URI at the `blank_auth` callback.
+
+### `blank_auth` options
+
+`blank_auth` accepts a path string and an optional keyword list:
+
+```elixir
+blank_auth path, opts
+```
+
+#### `:live_session_name`
+
+Sets the name of the sign-in LiveView session. Defaults to `:blank_redirect_if_user_is_authenticated`.
+
+```elixir
+blank_auth "/auth", live_session_name: :my_sign_in
+```
+
+#### `:on_mount`
+
+Declares custom `Phoenix.LiveView.on_mount/1` callbacks for the sign-in LiveView session. A single module or a list is accepted.
+
+```elixir
+blank_auth "/auth", on_mount: [MyAppWeb.SignInHook]
+```
+
+### A custom sign-in path
+
+The default ueberauth base path is `/auth`. When you mount `blank_auth` at another path, set ueberauth's `:base_path` to the same path:
+
+```elixir
+config :ueberauth, Ueberauth,
+  base_path: "/sign_in",
+  providers: [...]
+```
+
+```elixir
+blank_auth "/sign_in"
+```
 
 ## `blank_admin` options
 
@@ -84,12 +145,14 @@ A common use case is loading the current user from the session — see [Integrat
 
 ## Multiple `blank_admin` blocks
 
-You can declare more than one `blank_admin` block to run separate admin panels at different URL prefixes. Each block is fully independent — its own pipeline, LiveView session, and page set.
+You can declare more than one `blank_admin` block to run separate admin panels at different URL prefixes. Each block has its own pipeline, LiveView session, and page set. Mount `blank_auth` once; every admin block redirects to it.
 
 ```elixir
 defmodule MyAppWeb.Router do
   use Phoenix.Router
   import Blank.Router
+
+  blank_auth "/auth"
 
   # Main admin panel for day-to-day operations
   blank_admin "/admin" do
@@ -115,15 +178,10 @@ Every `blank_admin` block automatically installs these routes under the given pa
 | Path | Handler | Purpose |
 |------|---------|---------|
 | `/` | the dashboard page | Dashboard with audit log and link cards |
-| `/log_in` | the login page | Authentication form (email/password or ueberauth) |
-| `/log_in` (POST) | the session controller | Session creation |
-| `/log_out` (DELETE) | the session controller | Session destruction |
 | `/profile` | the profile page | Current admin's profile and password change |
 | `/settings` | the settings page | App-wide settings (audit log reset) |
 | `/audit` | the audit log viewer | Audit log viewer |
 | `/admins/` | the built-in users page | Built-in user management (CRUD for the User schema) |
-| `/auth/:provider` | `Ueberauth` | OAuth provider request |
-| `/auth/:provider/callback` | `Blank.Controllers.UeberauthCallbackController` | OAuth callback |
 | `/download` | the export controller | File download endpoint |
 | `/qrcode` | the export controller | QR code generation |
 
@@ -194,7 +252,7 @@ iex> MyAppWeb.Router.__blank_prefix__()
 "/admin"
 ```
 
-Built-in pages use this to build internal URLs (e.g., the login page redirects there after authentication). You can call it from your own code when you need the admin root path:
+Built-in pages use this to build internal URLs (e.g., the sign-in flow redirects there after authentication). You can call it from your own code when you need the admin root path:
 
 ```heex
 <a href={~p"#{MyAppWeb.Router.__blank_prefix__()}"}>Back to admin</a>
@@ -208,19 +266,19 @@ The router also tracks all admin page registrations via `__blank_modules__/0`, w
 
 Every LiveView in the admin panel receives a `path_prefix` assign (set from `__blank_prefix__/0`). Field components use it to construct download URLs and other path-dependent links without reaching into the router. In your own admin page hooks, use `socket.assigns.path_prefix` when you need to build URLs.
 
-## How `blank_admin` wires up the LiveView session
+## How the router macros wire up the LiveView sessions
 
-Under the hood, `blank_admin` does three things:
+Under the hood, Blank's router macros do two things:
 
-1. **Defines a `:blank_browser` pipeline** with session fetching, CSRF protection, root layout (the layout view), and Blank's auth plugs (`fetch_current_user` and `fetch_audit_context`).
+1. **Define a `:blank_browser` pipeline** with session fetching, CSRF protection, root layout (the layout view), and Blank's auth plugs (`fetch_current_user` and `fetch_audit_context`).
 
-2. **Creates an unauthenticated scope** (`pipe_through [:blank_browser, :redirect_if_user_is_authenticated]`) with its own `live_session` that hosts the login page and ueberauth routes. This session runs `redirect_if_user_is_authenticated` so logged-in admins are bounced to the dashboard.
+2. **Create the authenticated scope** for `blank_admin` (`pipe_through [:blank_browser, :require_authenticated_user]`) with the main `live_session`. This session includes your `:on_mount` callbacks prepended to Blank's internal hooks:
+   - The navigation helper, which builds the navigation sidebar from registered admin pages.
+   - `{Blank.Plugs.Auth, :ensure_authenticated}`, which halts unauthenticated requests.
+   - `Blank.Audit.Context`, which collects request metadata for audit logs.
+   - `{Blank.Authorization, :authorize}`, which enforces the authorization policy.
 
-3. **Creates an authenticated scope** (`pipe_through [:blank_browser, :require_authenticated_user]`) with the main `live_session`. This session includes your `:on_mount` callbacks prepended to Blank's internal hooks:
-   - The navigation helper — builds the navigation sidebar from registered admin pages.
-   - `{Blank.Plugs.Auth, :ensure_authenticated}` — halts unauthenticated requests.
-   - `Blank.Audit.Context` — collects request metadata for audit logs.
-   - `{Blank.Authorization, :authorize}` — enforces the authorization policy.
+`blank_auth` creates the unauthenticated scope (`pipe_through [:blank_browser, :redirect_if_user_is_authenticated]`), so a signed-in user who opens the sign-in page is bounced to the dashboard.
 
 ## Integration with Phoenix auth
 

@@ -4,6 +4,18 @@ Blank uses a single `blank_users` table to store every identity that can log int
 
 This guide covers configuring local login, wiring up ueberauth providers, understanding the unified User model, and bootstrapping your first Admin.
 
+## Sign-In Routes
+
+Blank installs the sign-in routes from the `blank_auth` router macro. Mount it at the path you want sign-in to live under:
+
+```elixir
+blank_auth "/auth"
+```
+
+The login page is at `/auth/log_in`. Password sign-in posts to the same path, the ueberauth request goes to `/auth/:provider`, the callback returns to `/auth/:provider/callback`, and sign-out goes to `/auth/log_out`. A signed-out user who opens a protected page is redirected to the login page under this prefix.
+
+A router that mounts `blank_admin` without `blank_auth` fails to compile. See the [Routing guide](../howtos/Routing.md) for the macro options and for a custom sign-in path.
+
 ## Local Login
 
 Local login is controlled by a single config key:
@@ -28,7 +40,7 @@ Blank supports three modes:
 
 ## Ueberauth Provider Setup
 
-Blank installs ueberauth request (`/auth/:provider`) and callback (`/auth/:provider/callback`) routes automatically inside the `blank_admin` router macro — you do not need to add them yourself. You only need to configure the providers.
+Blank installs ueberauth request (`/auth/:provider`) and callback (`/auth/:provider/callback`) routes automatically inside the `blank_auth` router macro, so you do not need to add them yourself. You only need to configure the providers.
 
 The host app configures ueberauth per the [ueberauth documentation](https://hexdocs.pm/ueberauth). Add the strategy dependency to `mix.exs` and configure the provider:
 
@@ -122,9 +134,9 @@ Passwords are hashed with Bcrypt before storage. The `hashed_password` column is
 
 ## Login Page
 
-The login page at `/admin/log_in` is a unified chooser. When local login is enabled, Admins see the email/password form with a "Keep me logged in" checkbox and a "Sign in with …" button for each configured ueberauth provider, separated by an "— or —" divider. When local login is disabled, only the provider buttons are shown.
+The login page at `/auth/log_in` is a unified chooser. When local login is enabled, Admins see the email/password form with a "Keep me logged in" checkbox and a "Sign in with …" button for each configured ueberauth provider, separated by an "— or —" divider. When local login is disabled, only the provider buttons are shown.
 
-Clicking a provider button navigates to `/admin/auth/:provider`, which initiates the ueberauth OAuth flow. On return, the callback controller looks up or creates the User and logs them in.
+Clicking a provider button navigates to `/auth/:provider`, which initiates the ueberauth OAuth flow. On return, the callback controller looks up or creates the User and logs them in.
 
 ### Login Audit Trail
 

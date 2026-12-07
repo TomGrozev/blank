@@ -22,7 +22,7 @@ _See: [Getting Started](Getting Started.md)_
 
 ### AdminPanel
 
-The top-level module that wires the admin panel into your Phoenix app. You use it in your router with the `blank_admin` macro to mount all admin routes at once.
+The top-level module that wires the admin panel into your Phoenix app. You use it in your router with the `blank_auth` macro to mount the sign-in routes and the `blank_admin` macro to mount the admin routes. `blank_admin` requires `blank_auth`.
 
 _See: [Routing](../howtos/Routing.md)_
 

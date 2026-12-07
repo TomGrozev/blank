@@ -65,7 +65,7 @@ defmodule Blank.Controllers.UeberauthCallbackControllerRoleMapperTest do
   defp build_ueberauth_conn(assigns \\ %{}) do
     provider = Map.get(assigns, :_provider, "google")
 
-    Plug.Test.conn(:get, "/admin/auth/google/callback")
+    Plug.Test.conn(:get, "/auth/google/callback")
     |> Map.update!(:params, fn _ -> %{"provider" => provider} end)
     |> Plug.Test.init_test_session(%{})
     |> fetch_flash()
@@ -290,7 +290,7 @@ defmodule Blank.Controllers.UeberauthCallbackControllerRoleMapperTest do
 
         assert %{status: 302} = conn
         location = get_resp_header(conn, "location") |> List.first()
-        assert location == "/admin/log_in"
+        assert location == "/auth/log_in"
 
         # User should NOT have been created
         assert Accounts.get_user_by_provider_and_uid(:google, "uid_invalid_1") == nil
@@ -333,7 +333,7 @@ defmodule Blank.Controllers.UeberauthCallbackControllerRoleMapperTest do
 
         assert %{status: 302} = conn
         location = get_resp_header(conn, "location") |> List.first()
-        assert location == "/admin/log_in"
+        assert location == "/auth/log_in"
 
         # User's roles should NOT have changed
         user = Accounts.get_user_by_provider_and_uid(:google, "uid_existing_invalid_1")

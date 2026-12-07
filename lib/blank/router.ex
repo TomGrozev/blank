@@ -2,7 +2,7 @@ defmodule Blank.Router do
   @moduledoc """
   Provides routing options for blank admin panel.
 
-  The two macros in this function are merely wrappers around regular Phoenix
+  The three macros in this module are merely wrappers around regular Phoenix
   routing. Below is an example of how it can be used.
 
       defmodule MyAppWeb.Router do
@@ -12,6 +12,8 @@ defmodule Blank.Router do
         scope "/", MyAppWeb do
           pipe_through [:browser]
         end
+
+        blank_auth "/auth"
 
         blank_admin "/admin" do
           admin_page("/products", MyAppWeb.Admin.ProductsLive)
@@ -56,7 +58,7 @@ defmodule Blank.Router do
   defmacro blank_auth(path, opts \\ []) do
     opts =
       if Macro.quoted_literal?(opts) do
-        Macro.prewalk(opts, &expand_alias(&1, __CALLER__))
+        Macro.prewalk(opts, &expand_alias(&1, __CALLER__, {:blank_auth, 2}))
       else
         opts
       end
@@ -111,8 +113,21 @@ defmodule Blank.Router do
 
   @doc false
   @spec __auth_options__(Keyword.t()) :: {atom(), Keyword.t()}
-  def __auth_options__(_options) do
-    raise "not implemented"
+  def __auth_options__(options) do
+    on_mount =
+      Enum.concat(List.wrap(options[:on_mount]), [
+        {Blank.Plugs.Auth, :redirect_if_user_is_authenticated},
+        Blank.Audit.Context
+      ])
+
+    {
+      options[:live_session_name] || :blank_redirect_if_user_is_authenticated,
+      [
+        root_layout: {Blank.LayoutView, :root},
+        layout: {Blank.LayoutView, :basic},
+        on_mount: on_mount
+      ]
+    }
   end
 
   @doc """
@@ -156,7 +171,7 @@ defmodule Blank.Router do
   defmacro blank_admin(path, opts \\ [], do: block) do
     opts =
       if Macro.quoted_literal?(opts) do
-        Macro.prewalk(opts, &expand_alias(&1, __CALLER__))
+        Macro.prewalk(opts, &expand_alias(&1, __CALLER__, {:blank_admin, 3}))
       else
         opts
       end
@@ -230,19 +245,26 @@ defmodule Blank.Router do
   end
 
   @doc false
-  defmacro __before_compile__(_env) do
-    raise "not implemented"
+  defmacro __before_compile__(env) do
+    unless Module.get_attribute(env.module, :blank_auth_prefix) do
+      raise CompileError,
+        file: env.file,
+        line: env.line,
+        description:
+          "blank_admin/3 requires a blank_auth/1 block in this router. " <>
+            "Add blank_auth \"/auth\" (or your chosen path) to the router."
+    end
   end
 
-  defp expand_alias({:__aliases__, _, _} = alias, env),
-    do: Macro.expand(alias, %{env | function: {:blank_admin, 2}})
+  defp expand_alias({:__aliases__, _, _} = alias, env, macro),
+    do: Macro.expand(alias, %{env | function: macro})
 
-  defp expand_alias(other, _env), do: other
+  defp expand_alias(other, _env, _macro), do: other
 
   @doc false
   def __options__(options) do
     on_mount =
-      Enum.concat(options[:on_mount] || [], [
+      Enum.concat(List.wrap(options[:on_mount]), [
         Blank.Nav,
         {Blank.Plugs.Auth, :ensure_authenticated},
         Blank.Audit.Context,

@@ -7,6 +7,12 @@ defmodule Blank.RouterTest do
     end
   end
 
+  describe "__blank_auth_prefix__/0" do
+    test "returns the configured auth prefix" do
+      assert TestAppWeb.Router.__blank_auth_prefix__() == "/auth"
+    end
+  end
+
   describe "__blank_modules__/0" do
     test "returns a list of admin page modules" do
       modules = TestAppWeb.Router.__blank_modules__()
@@ -35,12 +41,23 @@ defmodule Blank.RouterTest do
   describe "routes" do
     test "defines the login route" do
       assert %{} =
-               Phoenix.Router.route_info(TestAppWeb.Router, "GET", "/admin/log_in", _opts = [])
+               Phoenix.Router.route_info(TestAppWeb.Router, "GET", "/auth/log_in", _opts = [])
     end
 
     test "defines the login POST route" do
       assert %{} =
-               Phoenix.Router.route_info(TestAppWeb.Router, "POST", "/admin/log_in", _opts = [])
+               Phoenix.Router.route_info(TestAppWeb.Router, "POST", "/auth/log_in", _opts = [])
+    end
+
+    test "returns no route for the old admin login routes" do
+      assert Phoenix.Router.route_info(TestAppWeb.Router, "GET", "/admin/log_in", _opts = []) ==
+               :error
+
+      assert Phoenix.Router.route_info(TestAppWeb.Router, "POST", "/admin/log_in", _opts = []) ==
+               :error
+
+      assert Phoenix.Router.route_info(TestAppWeb.Router, "DELETE", "/admin/log_out", _opts = []) ==
+               :error
     end
 
     test "defines the home route" do
@@ -124,7 +141,7 @@ defmodule Blank.RouterTest do
                Phoenix.Router.route_info(
                  TestAppWeb.Router,
                  "GET",
-                 "/admin/auth/github",
+                 "/auth/github",
                  _opts = []
                )
     end
@@ -134,7 +151,7 @@ defmodule Blank.RouterTest do
                Phoenix.Router.route_info(
                  TestAppWeb.Router,
                  "GET",
-                 "/admin/auth/github/callback",
+                 "/auth/github/callback",
                  _opts = []
                )
     end
@@ -144,7 +161,7 @@ defmodule Blank.RouterTest do
                Phoenix.Router.route_info(
                  TestAppWeb.Router,
                  "DELETE",
-                 "/admin/log_out",
+                 "/auth/log_out",
                  _opts = []
                )
     end
@@ -156,7 +173,7 @@ defmodule Blank.RouterTest do
                Phoenix.Router.route_info(
                  TestAppWeb.Router,
                  "GET",
-                 "/admin/log_in",
+                 "/auth/log_in",
                  _opts = []
                )
 
@@ -181,7 +198,7 @@ defmodule Blank.RouterTest do
         {"GET", "/admin/profile"},
         {"GET", "/admin/settings"},
         {"GET", "/admin/audit"},
-        {"DELETE", "/admin/log_out"}
+        {"DELETE", "/auth/log_out"}
       ]
 
       for {method, path} <- routes do
@@ -231,6 +248,88 @@ defmodule Blank.RouterTest do
       assert custom_hook in on_mount
       assert {Blank.Plugs.Auth, :ensure_authenticated} in on_mount
     end
+
+    test "accepts a single on_mount value" do
+      {_session_name, session_opts} = Blank.Router.__options__(on_mount: {SomeModule, :hook})
+
+      assert {SomeModule, :hook} in session_opts[:on_mount]
+      assert Blank.Nav in session_opts[:on_mount]
+    end
+  end
+
+  describe "__auth_options__/1" do
+    test "returns default session name and options when no options given" do
+      {session_name, session_opts} = Blank.Router.__auth_options__([])
+
+      assert session_name == :blank_redirect_if_user_is_authenticated
+      assert session_opts[:root_layout] == {Blank.LayoutView, :root}
+      assert session_opts[:layout] == {Blank.LayoutView, :basic}
+
+      assert {Blank.Plugs.Auth, :redirect_if_user_is_authenticated} in session_opts[:on_mount]
+      assert Blank.Audit.Context in session_opts[:on_mount]
+    end
+
+    test "with a live_session_name uses the custom name" do
+      {session_name, _session_opts} =
+        Blank.Router.__auth_options__(live_session_name: :my_auth_session)
+
+      assert session_name == :my_auth_session
+    end
+
+    test "with on_mount merges the custom hook with the defaults" do
+      custom_hook = {SomeModule, :custom_hook}
+      {_session_name, session_opts} = Blank.Router.__auth_options__(on_mount: [custom_hook])
+
+      assert custom_hook in session_opts[:on_mount]
+      assert {Blank.Plugs.Auth, :redirect_if_user_is_authenticated} in session_opts[:on_mount]
+    end
+
+    test "accepts a single on_mount value" do
+      {_session_name, session_opts} = Blank.Router.__auth_options__(on_mount: {SomeModule, :hook})
+
+      assert {SomeModule, :hook} in session_opts[:on_mount]
+      assert {Blank.Plugs.Auth, :redirect_if_user_is_authenticated} in session_opts[:on_mount]
+    end
+  end
+
+  describe "__before_compile__/1" do
+    test "with blank_admin and no blank_auth raises a CompileError naming blank_auth" do
+      module = unique_router_module("MissingAuth")
+
+      source = """
+      defmodule #{inspect(module)} do
+        use Phoenix.Router
+        import Blank.Router
+
+        blank_admin "/admin" do
+        end
+      end
+      """
+
+      error = assert_raise CompileError, fn -> Code.compile_string(source) end
+
+      assert error.description =~ "blank_auth"
+      assert error.description =~ "blank_admin/3"
+    end
+
+    test "with blank_auth after blank_admin compiles" do
+      module = unique_router_module("DeferredAuth")
+
+      source = """
+      defmodule #{inspect(module)} do
+        use Phoenix.Router
+        import Blank.Router
+
+        blank_admin "/admin" do
+        end
+
+        blank_auth "/auth"
+      end
+      """
+
+      compiled = Code.compile_string(source)
+      assert Enum.any?(compiled, fn {compiled_module, _bytecode} -> compiled_module == module end)
+    end
   end
 
   describe "live views" do
@@ -241,7 +340,7 @@ defmodule Blank.RouterTest do
                Phoenix.Router.route_info(
                  TestAppWeb.Router,
                  "GET",
-                 "/admin/log_in",
+                 "/auth/log_in",
                  _opts = []
                )
     end
@@ -299,5 +398,9 @@ defmodule Blank.RouterTest do
                  _opts = []
                )
     end
+  end
+
+  defp unique_router_module(suffix) do
+    Module.concat(__MODULE__, :"#{suffix}#{System.unique_integer([:positive])}")
   end
 end

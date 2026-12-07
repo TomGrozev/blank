@@ -280,12 +280,13 @@ defmodule Blank.Plugs.AuthTest do
       assert socket.assigns.current_user.id == user.id
     end
 
-    test "returns {:halt, socket} when user is nil" do
+    test "returns {:halt, socket} and redirects to /auth/log_in when user is nil" do
       socket = build_socket()
       session = %{}
 
       assert {:halt, socket} = Auth.on_mount(:ensure_authenticated, %{}, session, socket)
       assert socket.assigns.current_user == nil
+      assert {:redirect, %{to: "/auth/log_in"}} = socket.redirected
     end
   end
 
@@ -373,7 +374,7 @@ defmodule Blank.Plugs.AuthTest do
       assert result.halted == true
       assert %{status: 302} = result
       location = Plug.Conn.get_resp_header(result, "location") |> List.first()
-      assert location =~ "/admin/log_in"
+      assert location == "/auth/log_in"
     end
   end
 end

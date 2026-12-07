@@ -81,3 +81,7 @@ _Avoid_: File cache, download manager
 **Path Prefix**:
 The URL prefix where the admin panel is mounted, set by the `blank_admin` router macro. Threaded through field rendering so fields can build URLs without reaching into the router.
 _Avoid_: Base path, mount point, admin URL
+
+**Auth Prefix**:
+The URL prefix where the sign-in routes are mounted, set by the `blank_auth` router macro. Read through the router's `__blank_auth_prefix__/0`; sign-in and sign-out code builds its URLs from it.
+_Avoid_: Login path, auth base path

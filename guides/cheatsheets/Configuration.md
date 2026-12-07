@@ -40,7 +40,17 @@ their own namespaces below.
 |---|---|---|---|
 | `:providers` | `keyword()` | — (required if local_login is `:disabled`) | Ueberauth strategy providers. Example: `[github: {Ueberauth.Strategy.Github, []}]`. |
 
-Blank overrides the ueberauth base path inside `blank_admin` routing — you do not need to set `:base_path`.
+`blank_auth` mounts the sign-in routes wherever the host passes its path, so `/auth` is the conventional mount rather than a default. Ueberauth's own default `:base_path` is `/auth`, which matches that convention and needs no config. Set `:base_path` when you mount `blank_auth` at another path, and give it the same path:
+
+```elixir
+config :ueberauth, Ueberauth,
+  base_path: "/sign_in",
+  providers: [...]
+```
+
+```elixir
+blank_auth "/sign_in"
+```
 
 ## Example: full config
 

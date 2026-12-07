@@ -17,7 +17,7 @@ defmodule TestAppWeb.Router do
     live "/searchable_select", TestAppWeb.TestSearchableSelectLive, :index
   end
 
-  blank_auth("/auth")
+  blank_auth "/auth"
 
   blank_admin "/admin" do
     admin_page "/posts", TestAppWeb.Admin.PostLive

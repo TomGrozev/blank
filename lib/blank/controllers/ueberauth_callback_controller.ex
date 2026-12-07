@@ -219,7 +219,7 @@ defmodule Blank.Controllers.UeberauthCallbackController do
   end
 
   defp redirect_to_login(conn) do
-    prefix = conn.private[:phoenix_router].__blank_prefix__()
-    redirect(conn, to: Path.join(prefix, "/log_in"))
+    auth_prefix = conn.private[:phoenix_router].__blank_auth_prefix__()
+    redirect(conn, to: Path.join(auth_prefix, "/log_in"))
   end
 end

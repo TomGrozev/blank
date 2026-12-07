@@ -14,9 +14,10 @@ defmodule Blank.Pages.LoginLiveTest do
   end
 
   test "mounting shows login form with email and password fields", %{conn: conn} do
-    {:ok, _view, html} = live(conn, "/admin/log_in")
+    {:ok, _view, html} = live(conn, "/auth/log_in")
 
     assert html =~ "Sign in to Blank admin"
+    assert html =~ ~s(action="/auth/log_in")
     assert html =~ "email"
     assert html =~ "password"
     assert html =~ "Log in"
@@ -27,7 +28,7 @@ defmodule Blank.Pages.LoginLiveTest do
   test "shows local form when local auth is enabled", %{conn: conn} do
     Application.put_env(:blank, :auth, local_login: :enabled)
 
-    {:ok, _view, html} = live(conn, "/admin/log_in")
+    {:ok, _view, html} = live(conn, "/auth/log_in")
 
     assert html =~ "Sign in to Blank admin"
     assert html =~ "email"
@@ -38,7 +39,7 @@ defmodule Blank.Pages.LoginLiveTest do
   test "hides local form when local auth is disabled", %{conn: conn} do
     Application.put_env(:blank, :auth, local_login: :disabled)
 
-    {:ok, _view, html} = live(conn, "/admin/log_in")
+    {:ok, _view, html} = live(conn, "/auth/log_in")
 
     assert html =~ "Sign in to Blank admin"
     # When local auth is disabled, the email/password form should not be present
@@ -49,7 +50,7 @@ defmodule Blank.Pages.LoginLiveTest do
   test "shows local form when local auth is dev_only in test env", %{conn: conn} do
     Application.put_env(:blank, :auth, local_login: :dev_only)
 
-    {:ok, _view, html} = live(conn, "/admin/log_in")
+    {:ok, _view, html} = live(conn, "/auth/log_in")
 
     # Mix.env() == :test, so dev_only should be enabled
     assert html =~ "Sign in to Blank admin"
@@ -70,12 +71,12 @@ defmodule Blank.Pages.LoginLiveTest do
       ]
     )
 
-    {:ok, _view, html} = live(conn, "/admin/log_in")
+    {:ok, _view, html} = live(conn, "/auth/log_in")
 
     assert html =~ "Sign in with Google"
     assert html =~ "Sign in with Github"
-    assert html =~ "/admin/auth/google"
-    assert html =~ "/admin/auth/github"
+    assert html =~ "/auth/google"
+    assert html =~ "/auth/github"
   end
 
   test "shows ueberauth buttons without local form when local auth is disabled", %{conn: conn} do
@@ -85,10 +86,10 @@ defmodule Blank.Pages.LoginLiveTest do
       providers: [google: {Ueberauth.Strategy.Google, []}]
     )
 
-    {:ok, _view, html} = live(conn, "/admin/log_in")
+    {:ok, _view, html} = live(conn, "/auth/log_in")
 
     assert html =~ "Sign in with Google"
-    assert html =~ "/admin/auth/google"
+    assert html =~ "/auth/google"
     # Local form should not be present
     refute html =~ ~s(<input id="login_form_email")
   end
@@ -99,7 +100,7 @@ defmodule Blank.Pages.LoginLiveTest do
     Application.put_env(:blank, :auth, local_login: :disabled)
     Application.put_env(:ueberauth, Ueberauth, providers: [])
 
-    {:ok, _view, html} = live(conn, "/admin/log_in")
+    {:ok, _view, html} = live(conn, "/auth/log_in")
 
     assert html =~ "No authentication methods are configured"
     assert html =~ "Please contact your administrator"
