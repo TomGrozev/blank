@@ -137,8 +137,18 @@ defmodule Blank.Plugs.Auth do
 
   # The status page re-reads the user and the newest status change, so the
   # session carries only the user id. No token is issued on this path.
-  defp redirect_to_status_page(_conn, %Blank.Accounts.User{}) do
-    raise "not implemented"
+  #
+  # `put_flash` only assigns; `fetch_flash` writes the assigns into the session
+  # before the response is sent, so the sign-in controller's "Welcome back!"
+  # would otherwise survive `renew_session` and greet a refused user.
+  defp redirect_to_status_page(conn, %Blank.Accounts.User{id: user_id}) do
+    status_path = Path.join(conn.private.phoenix_router.__blank_auth_prefix__(), "/status")
+
+    conn
+    |> clear_flash()
+    |> renew_session()
+    |> put_session(:blank_status_user_id, user_id)
+    |> redirect(to: status_path)
   end
 
   defp log_in_active(conn, user, params) do

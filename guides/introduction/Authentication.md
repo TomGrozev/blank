@@ -152,6 +152,20 @@ The Profile page at `/admin/profile` renders conditionally based on how the Admi
 
 Blank determines whether an Admin is an IdP user by checking `user.provider` — if it is a non-empty string, the profile renders the IdP card.
 
+## Account Status
+
+Every User has a `status`: `:pending`, `:active`, `:rejected` or `:deactivated`. Only an `:active` user can sign in. A `:pending` user lands on the status page at `<blank_auth prefix>/status` with an "awaiting review" message; a `:rejected` or `:deactivated` user sees an "access refused" message with the reason from their latest status change. No session token is issued on either path: the session carries only the user id, so the status page can re-read the user.
+
+`Blank.Accounts.change_status/4` is the only write path. It accepts these changes and rejects every other one with `{:error, :invalid_transition}`:
+
+- `:pending` to `:active` (approve) or `:rejected` (reject);
+- `:active` to `:deactivated` (deactivate);
+- `:deactivated` or `:rejected` to `:active` (reactivate) or `:pending` (reopen).
+
+Rejecting and deactivating require a reason. The user row, a row in `blank_user_status_changes` (from-status, to-status, reason, acting admin, time) and an `accounts.status_changed` audit event are written in one transaction. When a user leaves `:active`, Blank broadcasts a disconnect on each of their live sockets and deletes all their session tokens, so open sessions end at once.
+
+New users start as `:active`, and a user row written before the status column existed reads as `:active` too: the SQL migration backfills with a column default, and the custom type loads a missing value as `:active` for the schemaless Arango store.
+
 ## Session Management
 
 Blank manages sessions through the `blank_users_tokens` table. When an Admin logs in:

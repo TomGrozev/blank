@@ -34,7 +34,7 @@ defmodule Blank.Accounts.User do
           provider: String.t() | nil,
           external_uid: String.t() | nil,
           roles: [atom()],
-          status: atom(),
+          status: Blank.Types.UserStatus.t(),
           inserted_at: DateTime.t(),
           updated_at: DateTime.t()
         }
