@@ -20,6 +20,102 @@ defmodule Blank.Router do
   """
 
   @doc """
+  Defines the Blank authentication routes.
+
+  Expects the `path` the sign-in routes will be mounted at. You can then link
+  to the sign-in page directly.
+
+      <a href={~p"/auth/log_in"}>Sign in</a>
+
+  A router that uses `blank_admin/3` must also use this macro.
+
+  ## Options
+
+  These options are generally not required and only needed for some advanced
+  setups.
+
+    * `:live_session_name` - Configures the name of the sign-in live session.
+      Defaults to `:blank_redirect_if_user_is_authenticated`
+    * `:on_mount` - Declares a custom list of `Phoenix.LiveView.on_mount/1`
+      callbacks to add to the sign-in live session's
+      `Phoenix.LiveView.Router.live_session/3`. A single value may also be
+      declared.
+
+  ## Examples
+
+      defmodule MyAppWeb.Router do
+        ...
+
+        blank_auth "/auth"
+
+        ...
+      end
+
+  """
+  @spec blank_auth(String.t(), Keyword.t()) :: Macro.t()
+  defmacro blank_auth(path, opts \\ []) do
+    opts =
+      if Macro.quoted_literal?(opts) do
+        Macro.prewalk(opts, &expand_alias(&1, __CALLER__))
+      else
+        opts
+      end
+
+    scope =
+      quote do
+        import Phoenix.LiveView.Router
+        import Blank.Plugs.Auth
+        import Blank.Audit.Context
+
+        path = unquote(path)
+
+        {session_name, session_opts} =
+          Blank.Router.__auth_options__(unquote(opts))
+
+        scope path, alias: false, as: false do
+          pipe_through [:blank_browser, :redirect_if_user_is_authenticated]
+
+          live_session session_name, session_opts do
+            live("/log_in", Blank.Pages.LoginLive, :new)
+          end
+
+          post "/log_in", Blank.Controllers.SessionController, :create
+          get("/:provider", Ueberauth, :request, as: :ueberauth)
+
+          get(
+            "/:provider/callback",
+            Blank.Controllers.UeberauthCallbackController,
+            :callback
+          )
+        end
+
+        scope path, alias: false, as: false do
+          pipe_through [:blank_browser, :require_authenticated_user]
+
+          delete "/log_out", Blank.Controllers.SessionController, :delete
+        end
+      end
+
+    quote do
+      unquote(scope)
+
+      unless Module.get_attribute(__MODULE__, :blank_auth_prefix) do
+        @blank_auth_prefix Phoenix.Router.scoped_path(__MODULE__, path)
+                           |> String.replace_suffix("/", "")
+
+        @doc false
+        def __blank_auth_prefix__, do: @blank_auth_prefix
+      end
+    end
+  end
+
+  @doc false
+  @spec __auth_options__(Keyword.t()) :: {atom(), Keyword.t()}
+  def __auth_options__(_options) do
+    raise "not implemented"
+  end
+
+  @doc """
   Defines the Blank routes.
 
   Expects the `path` the admin panel will be mounted at
@@ -88,29 +184,6 @@ defmodule Blank.Router do
         end
 
         scope path, alias: false, as: false do
-          pipe_through [:blank_browser, :redirect_if_user_is_authenticated]
-
-          live_session :blank_redirect_if_user_is_authenticated,
-            root_layout: {Blank.LayoutView, :root},
-            layout: {Blank.LayoutView, :basic},
-            on_mount: [
-              {Blank.Plugs.Auth, :redirect_if_user_is_authenticated},
-              Blank.Audit.Context
-            ] do
-            live("/log_in", Blank.Pages.LoginLive, :new)
-          end
-
-          post "/log_in", Blank.Controllers.SessionController, :create
-          get("/auth/:provider", Ueberauth, :request, as: :ueberauth)
-
-          get(
-            "/auth/:provider/callback",
-            Blank.Controllers.UeberauthCallbackController,
-            :callback
-          )
-        end
-
-        scope path, alias: false, as: false do
           pipe_through [:blank_browser, :require_authenticated_user]
 
           live_session session_name, session_opts do
@@ -126,13 +199,20 @@ defmodule Blank.Router do
 
             unquote(block)
           end
-
-          delete "/log_out", Blank.Controllers.SessionController, :delete
         end
       end
 
     quote do
       Module.register_attribute(__MODULE__, :blank_admin_modules, accumulate: true)
+
+      unless Module.has_attribute?(__MODULE__, :blank_before_compile) do
+        Module.register_attribute(__MODULE__, :blank_before_compile,
+          accumulate: false,
+          persist: false
+        )
+
+        @before_compile Blank.Router
+      end
 
       unquote(scope)
 
@@ -147,6 +227,11 @@ defmodule Blank.Router do
       @doc false
       def __blank_modules__, do: @blank_admin_modules
     end
+  end
+
+  @doc false
+  defmacro __before_compile__(_env) do
+    raise "not implemented"
   end
 
   defp expand_alias({:__aliases__, _, _} = alias, env),
