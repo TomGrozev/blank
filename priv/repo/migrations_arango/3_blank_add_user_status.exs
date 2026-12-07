@@ -2,19 +2,12 @@ defmodule Blank.Repo.Migrations.AddUserStatus do
   use ArangoXEcto.Migration
 
   def change do
+    # Arango documents written before this migration have no status and no
+    # column default applies to them, so the schema accepts a missing value;
+    # `Blank.Types.UserStatus` loads it as `:active`.
     alter collection(:blank_users) do
-      add(:status, :enum,
-        values: ["pending", "active", "rejected", "deactivated"],
-        null: false
-      )
+      add(:status, :enum, values: ["pending", "active", "rejected", "deactivated"])
     end
-
-    # Arango documents store no column default, so existing users need an
-    # explicit backfill or they load with a nil status and cannot sign in.
-    execute(
-      "FOR u IN `blank_users` FILTER u.status == null UPDATE u WITH {status: \"active\"} IN `blank_users`",
-      "FOR u IN `blank_users` UPDATE u WITH {status: null} IN `blank_users`"
-    )
 
     create collection(:blank_user_status_changes) do
       add(:user_id, :string, null: false)

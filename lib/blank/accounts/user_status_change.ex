@@ -14,8 +14,8 @@ defmodule Blank.Accounts.UserStatusChange do
         }
 
   schema "blank_user_status_changes" do
-    field(:from_status, Ecto.Enum, values: [:pending, :active, :rejected, :deactivated])
-    field(:to_status, Ecto.Enum, values: [:pending, :active, :rejected, :deactivated])
+    field(:from_status, Blank.Types.UserStatus)
+    field(:to_status, Blank.Types.UserStatus)
     field(:reason, :string)
 
     belongs_to(:user, Blank.Accounts.User)

@@ -49,10 +49,7 @@ defmodule Blank.Accounts.User do
     field(:external_uid, :string)
     field(:roles, {:array, Blank.Types.Role}, default: [])
 
-    field(:status, Ecto.Enum,
-      values: [:pending, :active, :rejected, :deactivated],
-      default: :active
-    )
+    field(:status, Blank.Types.UserStatus, default: :active)
 
     timestamps(type: :utc_datetime)
   end
