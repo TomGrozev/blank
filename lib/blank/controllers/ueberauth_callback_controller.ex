@@ -114,6 +114,8 @@ defmodule Blank.Controllers.UeberauthCallbackController do
           roles: user.roles
         })
 
+        Auth.block_inactive_user(conn, user)
+
         conn
         |> put_flash(:info, "Welcome!")
         |> Auth.log_in(user)
@@ -142,6 +144,8 @@ defmodule Blank.Controllers.UeberauthCallbackController do
   defp handle_refreshed_user(conn, user, mapper_roles, audit_context) do
     case mapper_roles do
       nil ->
+        Auth.block_inactive_user(conn, user)
+
         conn
         |> put_flash(:info, "Welcome back!")
         |> Auth.log_in(user)
@@ -157,6 +161,8 @@ defmodule Blank.Controllers.UeberauthCallbackController do
            audit_context: audit_context
          ) do
       {:ok, updated_user} ->
+        Auth.block_inactive_user(conn, updated_user)
+
         conn
         |> put_flash(:info, "Welcome back!")
         |> Auth.log_in(updated_user)

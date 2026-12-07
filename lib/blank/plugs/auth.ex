@@ -109,6 +109,19 @@ defmodule Blank.Plugs.Auth do
   @remember_me_options [sign: true, max_age: @max_age, same_site: "Lax"]
 
   @doc """
+  Blocks a user who is not active before a session is issued.
+
+  Returns `nil` for an active user. Otherwise it puts the user's id in the
+  session under `:blank_status_user_id` and redirects to the sign-in status
+  page, which is the `blank_auth` path plus `/status`.
+  """
+  @spec block_inactive_user(Plug.Conn.t(), Blank.Accounts.User.t()) ::
+          Plug.Conn.t() | nil
+  def block_inactive_user(_conn, %Blank.Accounts.User{} = _user) do
+    raise "not implemented"
+  end
+
+  @doc """
   Logs the user in.
 
   It renews the session ID and clears the whole session

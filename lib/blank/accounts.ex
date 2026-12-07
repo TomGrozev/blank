@@ -3,7 +3,7 @@ defmodule Blank.Accounts do
 
   import Ecto.Query, warn: false
 
-  alias Blank.Accounts.{User, UserToken}
+  alias Blank.Accounts.{User, UserStatusChange, UserToken}
   alias Blank.Audit
 
   @doc """
@@ -210,5 +210,36 @@ defmodule Blank.Accounts do
       {:ok, %{user: user}} -> {:ok, user}
       {:error, :user, changeset, _} -> {:error, changeset}
     end
+  end
+
+  ## Status
+
+  @doc """
+  Changes a user's status and records the change.
+
+  This is the only write path for a user's status. It allows these changes and
+  rejects all others:
+
+    * `:pending` to `:active` (approve) or `:rejected` (reject);
+    * `:active` to `:deactivated` (deactivate);
+    * `:deactivated` or `:rejected` to `:active` (reactivate) or `:pending` (reopen).
+
+  The user row, the history row and the audit event are written in one
+  transaction. When the user leaves `:active`, every session of the user is
+  ended afterwards: Blank broadcasts `"disconnect"` on each of their live socket
+  ids and deletes all their session tokens.
+  """
+  @spec change_status(User.t(), atom(), Blank.Audit.AuditLog.t(), String.t() | nil) ::
+          {:ok, User.t()} | {:error, Ecto.Changeset.t() | :invalid_transition}
+  def change_status(%User{} = _user, _new_status, _audit_context, _reason) do
+    raise "not implemented"
+  end
+
+  @doc """
+  Returns the newest status change for the user, or `nil` when none exists.
+  """
+  @spec latest_status_change(User.t()) :: UserStatusChange.t() | nil
+  def latest_status_change(%User{} = _user) do
+    raise "not implemented"
   end
 end

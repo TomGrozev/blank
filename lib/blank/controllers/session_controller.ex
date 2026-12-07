@@ -26,6 +26,8 @@ defmodule Blank.Controllers.SessionController do
     %{"email" => email, "password" => password} = user_params
 
     if user = Accounts.get_user_by_email_and_password(email, password) do
+      Auth.block_inactive_user(conn, user)
+
       conn
       |> put_flash(:info, info)
       |> Auth.log_in(user, user_params)

@@ -146,6 +146,10 @@ defmodule Blank.Components.AuditLogComponent do
     identified_text("created a user", log, prefix, schema_links)
   end
 
+  def audit_text(%{action: "accounts.status_changed"} = log, prefix, schema_links, _type) do
+    identified_text("changed a user's status", log, prefix, schema_links)
+  end
+
   def audit_text(
         %{action: "*.create", params: %{"item_id" => item_id}} = log,
         prefix,
@@ -293,6 +297,7 @@ defmodule Blank.Components.AuditLogComponent do
   def audit_icon(%{action: "accounts.login_failed"}), do: "hero-x-circle"
   def audit_icon(%{action: "accounts.logout"}), do: "hero-arrow-left-start-on-rectangle"
   def audit_icon(%{action: "accounts.user_created"}), do: "hero-user-plus"
+  def audit_icon(%{action: "accounts.status_changed"}), do: "hero-arrow-path"
   def audit_icon(%{action: "*.create"}), do: "hero-plus"
   def audit_icon(%{action: "*.create_multiple"}), do: "hero-plus"
   def audit_icon(%{action: "*.update"}), do: "hero-pencil"
