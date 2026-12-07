@@ -49,6 +49,8 @@ defmodule Blank.MixProject do
         "doctor --summary",
         "sobelow",
         "xref graph --format cycles --fail-above 0",
+        "cmd mix hex.audit",
+        "deps.audit",
         "cmd env MIX_ENV=test mix test --cover"
       ]
     ]
@@ -66,16 +68,19 @@ defmodule Blank.MixProject do
   defp deps do
     [
       {:bcrypt_elixir, "~> 3.0"},
-      {:phoenix_live_view, "~> 1.2"},
+      # Floors are the first releases with the advisory fixes (#55): flop's cursor
+      # deserialization, and LiveView skipping live_session on_mount hooks.
+      {:phoenix_live_view, "~> 1.2.14"},
       {:phoenix_ecto, "~> 4.5"},
-      {:arangox_ecto, "~> 2.0", optional: true},
-      {:flop, "~> 0.29"},
+      # 2.1 is the first release that compiles on ecto >= 3.14, which carries the #55 fix.
+      {:arangox_ecto, "~> 2.1", optional: true},
+      {:flop, "~> 0.29.2"},
       {:flop_phoenix, "~> 0.27"},
       {:gettext, "~> 1.0"},
       {:nimble_options, "~> 1.1"},
       {:eqrcode, "~> 0.2"},
       {:csv, "~> 3.2"},
-      {:geo, "~> 3.6", optional: true},
+      {:geo, "~> 4.1", optional: true},
       {:tz, "~> 0.28"},
       {:ueberauth, "~> 0.10"},
       {:ex_doc, "~> 0.39", only: :dev, runtime: false},
@@ -85,7 +90,7 @@ defmodule Blank.MixProject do
       {:sobelow, "~> 0.14", only: [:dev, :test], runtime: false},
       {:mix_audit, "~> 2.1", only: [:dev, :test], runtime: false},
       {:git_hooks, "~> 0.8", only: [:dev], runtime: false},
-      {:doctor, "~> 0.22.0", only: [:dev, :test], runtime: false},
+      {:doctor, "~> 0.23.0", only: [:dev, :test], runtime: false},
       {:excoveralls, "~> 0.18", only: :test},
       {:ecto_sql, "~> 3.10", only: :test, runtime: false},
       # Started explicitly in test/test_helper.exs. Without runtime: false the

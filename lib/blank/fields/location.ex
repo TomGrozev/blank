@@ -157,7 +157,7 @@ if !Code.ensure_loaded?(Geo) do
     Fallback location field when the `:geo` dependency is not installed.
 
     Both display and form views show a "GEO DEPENDENCY NOT INSTALLED" message.
-    Add `{:geo, "~> 3.6"}` to your deps to enable full location support.
+    Add `{:geo, "~> 4.1"}` to your deps to enable full location support.
     """
 
     use Blank.Field

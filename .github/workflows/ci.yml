@@ -45,4 +45,6 @@ jobs:
       - run: mix doctor --summary
       - run: mix sobelow
       - run: mix xref graph --format cycles --fail-above 0
+      - run: mix hex.audit
+      - run: mix deps.audit
       - run: mix test --cover

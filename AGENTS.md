@@ -47,5 +47,5 @@ command, so keep hooks enabled and never pass `--no-verify`.
 
 `mix precommit` runs, in order: `format --check-formatted`, `compile --warnings-as-errors`,
 `credo --strict`, `doctor --summary`, `sobelow`,
-`xref graph --format cycles --fail-above 0`, `cmd env MIX_ENV=test mix test --cover`
-(line-coverage floor set in `coveralls.json`).
+`xref graph --format cycles --fail-above 0`, `hex.audit`, `deps.audit`,
+`cmd env MIX_ENV=test mix test --cover` (line-coverage floor set in `coveralls.json`).

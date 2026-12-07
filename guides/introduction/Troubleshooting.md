@@ -424,7 +424,7 @@ Also ensure `arangox_ecto` is in your dependencies (it's listed as optional in B
 ```elixir
 def deps do
   [
-    {:arangox_ecto, "~> 2.0"}
+    {:arangox_ecto, "~> 2.1"}
   ]
 end
 ```

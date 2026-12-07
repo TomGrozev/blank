@@ -10,6 +10,11 @@
 - CI tests the declared Elixir floor (1.18.1 / OTP 27.2) and the current pair (1.20.3 / OTP 28.5.0.5). A new `.tool-versions` pins the current pair for local runs ([#33](https://github.com/TomGrozev/blank/issues/33)).
 - `attr` declarations are written without parentheses throughout, and `.formatter.exs` lists `attr: 2` and `attr: 3` in `locals_without_parens` so the formatter keeps that form. A source-style test fails when a parenthesised `attr` appears ([#30](https://github.com/TomGrozev/blank/issues/30)).
 
+### Security
+
+- Dependencies move past the 18 advisories `mix hex.audit` reported ([#55](https://github.com/TomGrozev/blank/issues/55)). Blank now requires flop `~> 0.29.2` (code execution through pagination cursor deserialization, CRITICAL), Phoenix LiveView `~> 1.2.14` (a join without `"url"` skipped `live_session` `on_mount` hooks, which Blank's authorization relies on) and, when used, arangox_ecto `~> 2.1` (the first release that compiles on ecto 3.14 and later, where ecto's advisory is fixed) and geo `~> 4.1` (required by arangox_ecto 2.1). Other transitive packages (phoenix, plug, phoenix_html, ecto, db_connection, decimal) resolve to patched releases in the host app's own lockfile: run `mix deps.update` and `mix hex.audit` there.
+- `mix precommit` and CI now run `mix hex.audit` and `mix deps.audit`.
+
 ### Docs
 
 - Every `iex>` example in module documentation now runs under `doctest` ([#27](https://github.com/TomGrozev/blank/issues/27)). Config-dependent examples are plain code blocks, and `Blank.Accounts` no longer has a doctest.
