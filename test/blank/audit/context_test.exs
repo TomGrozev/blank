@@ -1,5 +1,5 @@
 defmodule Blank.Audit.ContextTest do
-  use TestAppWeb.ConnCase
+  use Blank.ConnCase
 
   alias Blank.Audit.AuditLog
   alias Blank.Audit.Context
