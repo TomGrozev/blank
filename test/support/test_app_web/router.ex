@@ -24,4 +24,11 @@ defmodule TestAppWeb.Router do
     get "/authorize_test", TestAppWeb.Admin.AuthorizeTestController, :index
     post "/authorize_test", TestAppWeb.Admin.AuthorizeTestController, :create
   end
+
+  blank_authenticated "/account",
+    live_session_name: :account_session,
+    on_mount: [{TestAppWeb.Account.HomeLive, :account_hook}] do
+    live "/", TestAppWeb.Account.HomeLive, :home
+    get "/profile", TestAppWeb.Account.ProfileController, :show
+  end
 end

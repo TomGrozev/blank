@@ -4,10 +4,11 @@ This guide covers Blank's routing macros — how to mount the admin panel, regis
 
 ## Overview
 
-Blank provides three routing macros you import into your Phoenix Router:
+Blank provides four routing macros you import into your Phoenix Router:
 
 - **`blank_auth`**: Mounts the sign-in routes at a URL prefix: the login page, the ueberauth request and callback, and sign-out.
 - **`blank_admin`**: Mounts the admin panel shell at a URL prefix. It installs a pipeline, the authenticated LiveView session, built-in pages (dashboard, profile, settings, audit log, user management), and the surrounding scope for your admin pages. It requires `blank_auth`.
+- **`blank_authenticated`**: Mounts host pages that need sign-in but no admin role at a URL prefix. It requires `blank_auth`.
 - **`admin_page`**: Registers an individual Admin Page within a `blank_admin` block. It generates the index, show, new, edit, import, and export routes for a schema.
 
 Under the hood these are thin wrappers around Phoenix's `scope`, `live_session`, and `live` macros. You can mix Blank routes with your existing app routes in the same router.
@@ -160,6 +161,66 @@ A common use case is loading the current user from the session — see [Integrat
 
 `blank_admin` validates its options against a NimbleOptions schema at compile time, so an unknown or malformed option fails compilation with `Blank.Errors.InvalidConfigError` naming the router module.
 
+## `blank_authenticated`
+
+Not every signed-in page belongs in the admin panel. `blank_authenticated` mounts pages that any signed-in user can reach, such as a member's account or order history, without the admin gate:
+
+```elixir
+defmodule MyAppWeb.Router do
+  use Phoenix.Router
+  import Blank.Router
+
+  blank_auth "/auth"
+
+  blank_authenticated "/account" do
+    live "/", MyAppWeb.Account.HomeLive
+    get "/profile", MyAppWeb.Account.ProfileController, :show
+  end
+end
+```
+
+The block behaves like the scope part of `blank_admin`: it installs Blank's `:blank_browser` pipeline, pipes through `require_authenticated_user`, and wraps the block in a `live_session` with `{Blank.Plugs.Auth, :ensure_authenticated}` and the audit context. A signed-out visitor who opens a page in the block is sent to the login page under the `blank_auth` prefix and returns to the page after sign-in.
+
+The block has no admin gate and no `authorize` hook. Any signed-in user, including a plain `:member`, mounts the pages inside it. Do not put pages there that only admins may see; admin pages still belong in a `blank_admin` block, where the admin gate covers them.
+
+### `blank_authenticated` options
+
+`blank_authenticated` accepts a path string and an optional keyword list, like `blank_admin`:
+
+```elixir
+blank_authenticated path, opts do
+  ...
+end
+```
+
+#### `:live_session_name`
+
+Sets the name of the LiveView session used for these routes. Defaults to `:blank_authenticated`.
+
+```elixir
+blank_authenticated "/account", live_session_name: :account_session do
+  ...
+end
+```
+
+#### `:on_mount`
+
+Declares custom `Phoenix.LiveView.on_mount/1` callbacks that run before every LiveView mount in the block. Your callbacks are prepended to Blank's hooks (`ensure_authenticated` and the audit context). A single module or a list is accepted.
+
+```elixir
+blank_authenticated "/account", on_mount: [MyAppWeb.AccountHook] do
+  ...
+end
+```
+
+`blank_authenticated` validates its options against a NimbleOptions schema at compile time, so an unknown or malformed option fails compilation with `Blank.Errors.InvalidConfigError` naming the router module.
+
+### The `blank_auth` requirement
+
+`blank_authenticated` requires `blank_auth`. A router that mounts a `blank_authenticated` block without `blank_auth` fails to compile, and the error names the missing macro. The check runs at the end of module compilation, so the two macros can appear in either order.
+
+When a router has no `blank_admin` block, `__blank_prefix__/0` comes from the `blank_authenticated` mount path, so `signed_in_path/1` and the sign-in redirect work without an admin panel. When a router has both, the `blank_admin` path wins.
+
 ## Multiple `blank_admin` blocks
 
 You can declare more than one `blank_admin` block to run separate admin panels at different URL prefixes. Each block has its own pipeline, LiveView session, and page set. Mount `blank_auth` once; every admin block redirects to it.
@@ -296,6 +357,8 @@ Under the hood, Blank's router macros do two things:
    - `{Blank.Authorization, :authorize}`, which enforces the authorization policy.
 
 `blank_auth` creates the unauthenticated scope (`pipe_through [:blank_browser, :redirect_if_user_is_authenticated]`), so a signed-in user who opens the sign-in page is bounced to the dashboard.
+
+`blank_authenticated` creates the same kind of authenticated scope as `blank_admin`, but its `live_session` carries only `ensure_authenticated` and the audit context: no navigation helper and no `authorize` hook.
 
 ## Integration with Phoenix auth
 

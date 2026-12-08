@@ -340,6 +340,93 @@ defmodule Blank.RouterTest do
     end
   end
 
+  describe "__authenticated_options__/2" do
+    test "returns default session name and options when no options given" do
+      {session_name, session_opts} = Blank.Router.__authenticated_options__([], TestAppWeb.Router)
+
+      assert session_name == :blank_authenticated
+      assert Keyword.keys(session_opts) == [:root_layout, :on_mount]
+      assert session_opts[:root_layout] == {Blank.LayoutView, :root}
+
+      assert {Blank.Plugs.Auth, :ensure_authenticated} in session_opts[:on_mount]
+      assert Blank.Audit.Context in session_opts[:on_mount]
+    end
+
+    test "with default options, has no admin gate, Nav hook or authorize hook" do
+      {_session_name, session_opts} =
+        Blank.Router.__authenticated_options__([], TestAppWeb.Router)
+
+      on_mount = session_opts[:on_mount]
+
+      refute Blank.Nav in on_mount
+
+      refute Enum.any?(on_mount, fn
+               {Blank.Authorization, _hook} -> true
+               _ -> false
+             end)
+    end
+
+    test "with a live_session_name uses the custom name" do
+      {session_name, _session_opts} =
+        Blank.Router.__authenticated_options__(
+          [live_session_name: :my_authenticated_session],
+          TestAppWeb.Router
+        )
+
+      assert session_name == :my_authenticated_session
+    end
+
+    test "with on_mount merges the custom hooks with the defaults" do
+      custom_hook = {SomeModule, :custom_hook}
+
+      {_session_name, session_opts} =
+        Blank.Router.__authenticated_options__([on_mount: [custom_hook]], TestAppWeb.Router)
+
+      assert custom_hook in session_opts[:on_mount]
+      assert {Blank.Plugs.Auth, :ensure_authenticated} in session_opts[:on_mount]
+      assert Blank.Audit.Context in session_opts[:on_mount]
+    end
+
+    test "accepts a single on_mount value" do
+      {_session_name, session_opts} =
+        Blank.Router.__authenticated_options__([on_mount: {SomeModule, :hook}], TestAppWeb.Router)
+
+      assert {SomeModule, :hook} in session_opts[:on_mount]
+      assert {Blank.Plugs.Auth, :ensure_authenticated} in session_opts[:on_mount]
+    end
+
+    test "raises InvalidConfigError naming the caller module for an unknown option" do
+      error =
+        assert_raise Blank.Errors.InvalidConfigError, fn ->
+          Blank.Router.__authenticated_options__([bogus: true], TestAppWeb.Router)
+        end
+
+      assert Exception.message(error) =~ "TestAppWeb.Router"
+      assert Exception.message(error) =~ "blank_authenticated/3"
+    end
+
+    test "with an unknown option, raises InvalidConfigError at compile time" do
+      module = unique_router_module("AuthenticatedInvalidOption")
+
+      source = """
+      defmodule #{inspect(module)} do
+        use Phoenix.Router
+        import Blank.Router
+
+        blank_authenticated "/account", bogus: true do
+        end
+
+        blank_auth "/auth"
+      end
+      """
+
+      error = assert_raise Blank.Errors.InvalidConfigError, fn -> Code.compile_string(source) end
+
+      assert error.caller == module
+      assert Exception.message(error) =~ inspect(module)
+    end
+  end
+
   describe "__before_compile__/1" do
     test "with blank_admin and no blank_auth raises a CompileError naming blank_auth" do
       module = unique_router_module("MissingAuth")
@@ -378,9 +465,170 @@ defmodule Blank.RouterTest do
       compiled = Code.compile_string(source)
       assert Enum.any?(compiled, fn {compiled_module, _bytecode} -> compiled_module == module end)
     end
+
+    test "with blank_authenticated and no blank_auth raises a CompileError naming both macros" do
+      module = unique_router_module("AuthenticatedMissingAuth")
+
+      source = """
+      defmodule #{inspect(module)} do
+        use Phoenix.Router
+        import Blank.Router
+
+        blank_authenticated "/account" do
+        end
+      end
+      """
+
+      error = assert_raise CompileError, fn -> Code.compile_string(source) end
+
+      assert error.description =~ "blank_auth"
+      assert error.description =~ "blank_authenticated/3"
+    end
+
+    test "with blank_auth after blank_authenticated compiles" do
+      module = unique_router_module("AuthenticatedDeferredAuth")
+
+      source = """
+      defmodule #{inspect(module)} do
+        use Phoenix.Router
+        import Blank.Router
+
+        blank_authenticated "/account" do
+        end
+
+        blank_auth "/auth"
+      end
+      """
+
+      compiled = Code.compile_string(source)
+      assert Enum.any?(compiled, fn {compiled_module, _bytecode} -> compiled_module == module end)
+    end
+
+    test "with blank_admin, blank_authenticated and blank_auth compiles once per pipeline" do
+      module = unique_router_module("AdminAndAuthenticated")
+
+      source = """
+      defmodule #{inspect(module)} do
+        use Phoenix.Router
+        import Blank.Router
+
+        blank_admin "/admin" do
+        end
+
+        blank_authenticated "/account" do
+        end
+
+        blank_auth "/auth"
+      end
+      """
+
+      compiled = Code.compile_string(source)
+      assert Enum.any?(compiled, fn {compiled_module, _bytecode} -> compiled_module == module end)
+      assert module.__blank_prefix__() == "/admin"
+    end
+
+    test "returns the admin prefix when blank_authenticated comes before blank_admin" do
+      module = unique_router_module("AuthenticatedBeforeAdmin")
+
+      source = """
+      defmodule #{inspect(module)} do
+        use Phoenix.Router
+        import Blank.Router
+
+        blank_authenticated "/account" do
+        end
+
+        blank_admin "/admin" do
+        end
+
+        blank_auth "/auth"
+      end
+      """
+
+      Code.compile_string(source)
+
+      assert module.__blank_prefix__() == "/admin"
+    end
+
+    test "returns the block mount path from __blank_prefix__/0 without blank_admin" do
+      module = unique_router_module("AuthenticatedOnly")
+
+      source = """
+      defmodule #{inspect(module)} do
+        use Phoenix.Router
+        import Blank.Router
+
+        blank_auth "/auth"
+
+        blank_authenticated "/account" do
+        end
+      end
+      """
+
+      Code.compile_string(source)
+
+      assert module.__blank_prefix__() == "/account"
+    end
   end
 
   describe "live views" do
+    test "with custom options, returns the account session on the block route" do
+      assert %{
+               pipe_through: pipe_through,
+               phoenix_live_view:
+                 {TestAppWeb.Account.HomeLive, :home, _params,
+                  %{name: :account_session, extra: %{on_mount: on_mount}}}
+             } =
+               Phoenix.Router.route_info(
+                 TestAppWeb.Router,
+                 "GET",
+                 "/account",
+                 _opts = []
+               )
+
+      assert :blank_browser in pipe_through
+      assert :require_authenticated_user in pipe_through
+      refute :redirect_if_user_is_authenticated in pipe_through
+
+      assert Enum.any?(on_mount, fn
+               %{id: {TestAppWeb.Account.HomeLive, :account_hook}} -> true
+               _ -> false
+             end)
+
+      assert Enum.any?(on_mount, fn
+               %{id: {Blank.Plugs.Auth, :ensure_authenticated}} -> true
+               _ -> false
+             end)
+
+      refute Enum.any?(on_mount, fn
+               %{id: {Blank.Authorization, _hook}} -> true
+               _ -> false
+             end)
+
+      refute Enum.any?(on_mount, fn
+               %{id: Blank.Nav} -> true
+               _ -> false
+             end)
+    end
+
+    test "with a controller route, pipes through blank_browser and require_authenticated_user" do
+      assert %{
+               plug: TestAppWeb.Account.ProfileController,
+               plug_opts: :show,
+               pipe_through: pipe_through
+             } =
+               Phoenix.Router.route_info(
+                 TestAppWeb.Router,
+                 "GET",
+                 "/account/profile",
+                 _opts = []
+               )
+
+      assert :blank_browser in pipe_through
+      assert :require_authenticated_user in pipe_through
+      refute :redirect_if_user_is_authenticated in pipe_through
+    end
+
     test "login route points to LoginLive" do
       assert %{
                phoenix_live_view: {Blank.Pages.LoginLive, :new, _params, _extra}

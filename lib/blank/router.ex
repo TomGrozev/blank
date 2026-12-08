@@ -2,7 +2,7 @@ defmodule Blank.Router do
   @moduledoc """
   Provides routing options for blank admin panel.
 
-  The three macros in this module are merely wrappers around regular Phoenix
+  The four macros in this module are merely wrappers around regular Phoenix
   routing. Below is an example of how it can be used.
 
       defmodule MyAppWeb.Router do
@@ -17,6 +17,10 @@ defmodule Blank.Router do
 
         blank_admin "/admin" do
           admin_page("/products", MyAppWeb.Admin.ProductsLive)
+        end
+
+        blank_authenticated "/account" do
+          live "/", MyAppWeb.Account.HomeLive, :home
         end
       end
   """
@@ -63,6 +67,69 @@ defmodule Blank.Router do
       """
     ]
   ]
+
+  @authenticated_schema [
+    live_session_name: [
+      type: :atom,
+      default: :blank_authenticated,
+      doc: "Configures the name of the authenticated live session."
+    ],
+    on_mount: [
+      type: @on_mount_type,
+      default: [],
+      doc: """
+      Declares a custom list of `Phoenix.LiveView.on_mount/1` callbacks to add
+      to the authenticated live session's `Phoenix.LiveView.Router.live_session/3`.
+      A single value may also be declared.
+      """
+    ]
+  ]
+
+  defp blank_browser_pipeline do
+    quote do
+      pipeline :blank_browser do
+        plug :accepts, ["html"]
+        plug :fetch_session
+        plug :fetch_live_flash
+        plug :put_root_layout, html: {Blank.LayoutView, :root}
+        plug :protect_from_forgery
+        plug :put_secure_browser_headers
+        plug :fetch_current_user
+        plug :fetch_audit_context
+      end
+    end
+  end
+
+  # blank_admin/3 and blank_authenticated/3 each mount :blank_browser, so the
+  # definition has to be installed once per router, whichever macro comes first.
+  defp maybe_install_blank_browser_pipeline do
+    pipeline = blank_browser_pipeline()
+
+    quote do
+      unless Module.has_attribute?(__MODULE__, :blank_browser_pipeline) do
+        Module.register_attribute(__MODULE__, :blank_browser_pipeline, persist: false)
+        unquote(pipeline)
+      end
+    end
+  end
+
+  defp blank_auth_check_registration(macro_name) do
+    quote do
+      # Any macro that requires a blank_auth/1 block reuses the deferred check
+      # by registering its own name in `:blank_auth_required_by`.
+      Module.register_attribute(__MODULE__, :blank_auth_required_by, accumulate: true)
+      @blank_auth_required_by unquote(macro_name)
+
+      unless Module.has_attribute?(__MODULE__, :blank_before_compile) do
+        Module.register_attribute(__MODULE__, :blank_before_compile,
+          accumulate: false,
+          persist: false
+        )
+
+        @before_compile Blank.Router
+      end
+    end
+  end
 
   @doc """
   Defines the Blank authentication routes.
@@ -224,16 +291,7 @@ defmodule Blank.Router do
 
         path = unquote(path)
 
-        pipeline :blank_browser do
-          plug :accepts, ["html"]
-          plug :fetch_session
-          plug :fetch_live_flash
-          plug :put_root_layout, html: {Blank.LayoutView, :root}
-          plug :protect_from_forgery
-          plug :put_secure_browser_headers
-          plug :fetch_current_user
-          plug :fetch_audit_context
-        end
+        unquote(maybe_install_blank_browser_pipeline())
 
         scope path, alias: false, as: false do
           pipe_through [:blank_browser, :require_authenticated_user]
@@ -257,28 +315,13 @@ defmodule Blank.Router do
     quote do
       Module.register_attribute(__MODULE__, :blank_admin_modules, accumulate: true)
 
-      # Any macro that requires a blank_auth/1 block reuses the deferred check
-      # by registering its own name in `:blank_auth_required_by`.
-      Module.register_attribute(__MODULE__, :blank_auth_required_by, accumulate: true)
-      @blank_auth_required_by "blank_admin/3"
-
-      unless Module.has_attribute?(__MODULE__, :blank_before_compile) do
-        Module.register_attribute(__MODULE__, :blank_before_compile,
-          accumulate: false,
-          persist: false
-        )
-
-        @before_compile Blank.Router
-      end
+      unquote(blank_auth_check_registration("blank_admin/3"))
 
       unquote(scope)
 
       unless Module.get_attribute(__MODULE__, :blank_prefix) do
         @blank_prefix Phoenix.Router.scoped_path(__MODULE__, path)
                       |> String.replace_suffix("/", "")
-
-        @doc false
-        def __blank_prefix__, do: @blank_prefix
       end
 
       @doc false
@@ -286,10 +329,102 @@ defmodule Blank.Router do
     end
   end
 
+  @doc """
+  Defines routes that require a signed-in user, without the admin gate.
+
+  Expects the `path` the routes will be mounted at and a set of options.
+  The routes share Blank's browser pipeline and send signed-out visitors to
+  the `blank_auth/2` sign-in page. A router that uses this macro must also use
+  `blank_auth/2`.
+
+  The do block accepts regular Phoenix routes and `live/4` routes. Live routes
+  run inside a `live_session` with `{Blank.Plugs.Auth, :ensure_authenticated}`,
+  so they have no admin gate and no `Blank.Authorization` hook.
+
+  ## Options
+
+  These options are generally not required and only needed for some advanced
+  setups.
+
+  #{NimbleOptions.docs(@authenticated_schema)}
+
+  ## Examples
+
+      defmodule MyAppWeb.Router do
+        ...
+
+        blank_auth "/auth"
+
+        blank_authenticated "/account" do
+          live "/", MyAppWeb.Account.HomeLive, :home
+          get "/profile", MyAppWeb.Account.ProfileController, :show
+        end
+
+        ...
+      end
+
+  """
+  @spec blank_authenticated(String.t(), Keyword.t(), do: Macro.t()) :: Macro.t()
+  defmacro blank_authenticated(path, opts \\ [], do: block) do
+    opts =
+      if Macro.quoted_literal?(opts) do
+        Macro.prewalk(opts, &expand_alias(&1, __CALLER__, {:blank_authenticated, 3}))
+      else
+        opts
+      end
+
+    scope =
+      quote do
+        import Phoenix.LiveView.Router
+        import Blank.Plugs.Auth
+        import Blank.Audit.Context
+
+        {session_name, session_opts} =
+          Blank.Router.__authenticated_options__(unquote(opts), unquote(__CALLER__.module))
+
+        path = unquote(path)
+
+        unquote(maybe_install_blank_browser_pipeline())
+
+        scope path, alias: false, as: false do
+          pipe_through [:blank_browser, :require_authenticated_user]
+
+          live_session session_name, session_opts do
+            unquote(block)
+          end
+        end
+      end
+
+    quote do
+      unquote(blank_auth_check_registration("blank_authenticated/3"))
+
+      unquote(scope)
+
+      unless Module.get_attribute(__MODULE__, :blank_authenticated_prefix) do
+        @blank_authenticated_prefix Phoenix.Router.scoped_path(__MODULE__, path)
+                                    |> String.replace_suffix("/", "")
+      end
+    end
+  end
+
   @doc false
   defmacro __before_compile__(env) do
     unless Module.get_attribute(env.module, :blank_auth_prefix) do
       require_auth_prefix!(env)
+    end
+
+    # Signed-in visitors land on the admin panel whenever the router mounts one,
+    # whatever order the host writes the macros in; the authenticated block is
+    # the fallback for a host with no admin panel.
+    prefix =
+      Module.get_attribute(env.module, :blank_prefix) ||
+        Module.get_attribute(env.module, :blank_authenticated_prefix)
+
+    if prefix do
+      quote do
+        @doc false
+        def __blank_prefix__, do: unquote(prefix)
+      end
     end
   end
 
@@ -348,6 +483,26 @@ defmodule Blank.Router do
       [
         on_mount: on_mount,
         root_layout: {Blank.LayoutView, :root}
+      ]
+    }
+  end
+
+  @doc false
+  @spec __authenticated_options__(Keyword.t(), module()) :: {atom(), Keyword.t()}
+  def __authenticated_options__(options, caller) do
+    options = validate!(options, @authenticated_schema, caller, "blank_authenticated/3")
+
+    on_mount =
+      Enum.concat(List.wrap(options[:on_mount]), [
+        {Blank.Plugs.Auth, :ensure_authenticated},
+        Blank.Audit.Context
+      ])
+
+    {
+      options[:live_session_name],
+      [
+        root_layout: {Blank.LayoutView, :root},
+        on_mount: on_mount
       ]
     }
   end
