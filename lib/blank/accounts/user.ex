@@ -16,6 +16,19 @@ defmodule Blank.Accounts.User do
     Blank.Schema,
     fields: [
       email: [searchable: true],
+      status: [
+        filter: [
+          type: "select",
+          op: :==,
+          prompt: "All statuses",
+          options: [
+            {"Pending", "pending"},
+            {"Active", "active"},
+            {"Rejected", "rejected"},
+            {"Deactivated", "deactivated"}
+          ]
+        ]
+      ],
       hashed_password: [viewable: false],
       current_password: [module: Blank.Fields.Password, viewable: false],
       password: [module: Blank.Fields.Password]

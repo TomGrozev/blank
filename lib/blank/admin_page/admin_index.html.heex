@@ -9,7 +9,10 @@
 </.header>
 
 <dl class="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-3">
-  <div :for={{_, stat} <- @stats} class="overflow-hidden rounded-lg bg-base-200 px-4 py-5 shadow ring-1 ring-inset ring-base-100 sm:p-6">
+  <div
+    :for={{_, stat} <- @stats}
+    class="overflow-hidden rounded-lg bg-base-200 px-4 py-5 shadow ring-1 ring-inset ring-base-100 sm:p-6"
+  >
     <.stat_component stat={stat} module={@admin_page} />
   </div>
 </dl>
@@ -18,7 +21,13 @@
   <label for="search-mode" class="inline-flex items-center space-x-2 text-sm cursor-pointer">
     <span>Simple</span>
     <span class="relative">
-      <input id="search-mode" type="checkbox" class="toggle" phx-click="toggle-search" checked={!Keyword.has_key?(@filter_fields, :search)}>
+      <input
+        id="search-mode"
+        type="checkbox"
+        class="toggle"
+        phx-click="toggle-search"
+        checked={!Keyword.has_key?(@filter_fields, :search)}
+      />
     </span>
     <span>Advanced</span>
   </label>
@@ -31,27 +40,46 @@
   rows={@streams.items}
   meta={@meta}
   path={@active_link.url}
-  row_click={fn {_id, item} -> JS.navigate("#{@active_link.url}/#{id_for_item(item, @primary_keys)}") end}
+  row_click={
+    fn {_id, item} -> JS.navigate("#{@active_link.url}/#{id_for_item(item, @primary_keys)}") end
+  }
 >
-  <:col :for={{field, field_def} <- @fields} :let={{_, item}} field_def={field_def}>
-    <.field_list id={id_for_item(item, @primary_keys)} definition={field_def} value={Map.get(item, field)} schema={@schema} time_zone={@time_zone} path_prefix={@path_prefix} />
+  <:col :let={{_, item}} :for={{field, field_def} <- @fields} field_def={field_def}>
+    <.field_list
+      id={id_for_item(item, @primary_keys)}
+      definition={field_def}
+      value={Map.get(item, field)}
+      schema={@schema}
+      time_zone={@time_zone}
+      path_prefix={@path_prefix}
+    />
   </:col>
   <:action :let={{_id, item}}>
     <div class="sr-only">
       <.link navigate={"#{@active_link.url}/#{id_for_item(item, @primary_keys)}"}>Show</.link>
     </div>
-    <.link patch={"#{@active_link.url}/#{id_for_item(item, @primary_keys)}/edit"} class="hover:text-zinc-400"><.icon name="hero-pencil" class="w-5 h-5" /></.link>
+    <.link
+      patch={"#{@active_link.url}/#{id_for_item(item, @primary_keys)}/edit"}
+      class="hover:text-zinc-400"
+    ><.icon name="hero-pencil" class="w-5 h-5" /></.link>
   </:action>
   <:action :let={{id, item}}>
     <.link
-      phx-click={JS.push("delete", value: %{id: id_for_item(item, @primary_keys)}) |> hide("##{id}")}
+      phx-click={
+        JS.push("delete", value: %{id: id_for_item(item, @primary_keys)}) |> hide("##{id}")
+      }
       data-confirm="Are you sure?"
       class="text-error hover:text-error/70"
     >
       <.icon name="hero-trash" class="w-5 h-5" />
     </.link>
   </:action>
+  <:action :if={@row_actions != []} :let={{id, item}}>
+    {render_slot(@row_actions, {id, item})}
+  </:action>
 </.page_table>
+
+{render_slot(@dialogs)}
 
 <.modal
   :if={@live_action == :import}
