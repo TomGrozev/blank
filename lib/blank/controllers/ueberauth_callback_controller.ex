@@ -88,13 +88,19 @@ defmodule Blank.Controllers.UeberauthCallbackController do
     uid = auth.uid
     email = auth.info.email
     name = auth.info.name
+    existing_user = Accounts.get_user_by_provider_and_uid(provider, uid)
+    effective_roles = mapper_roles || (existing_user && existing_user.roles) || [:member]
 
-    case Accounts.get_user_by_provider_and_uid(provider, uid) do
-      nil ->
-        handle_new_user(conn, email, name, provider, uid, mapper_roles, audit_context)
+    if Blank.AccessFilter.allows?(auth, effective_roles) do
+      case existing_user do
+        nil ->
+          handle_new_user(conn, email, name, provider, uid, mapper_roles, audit_context)
 
-      %Accounts.User{} = existing_user ->
-        handle_existing_user(conn, existing_user, email, name, mapper_roles, audit_context)
+        %Accounts.User{} = existing_user ->
+          handle_existing_user(conn, existing_user, email, name, mapper_roles, audit_context)
+      end
+    else
+      reject_access(conn, auth, audit_context)
     end
   end
 
@@ -167,6 +173,19 @@ defmodule Blank.Controllers.UeberauthCallbackController do
           "Could not update your account. Please try again or contact support."
         )
     end
+  end
+
+  # A refusal writes nothing: claims can change back, so the stored row, its
+  # roles and its status must survive a temporary refusal.
+  defp reject_access(conn, %Ueberauth.Auth{} = auth, audit_context) do
+    Blank.Audit.log!(audit_context, "accounts.login_failed", %{
+      email: auth.info.email || "unknown",
+      reason: "access_filter_rejected",
+      provider: to_string(auth.provider)
+    })
+
+    auth_prefix = conn.private[:phoenix_router].__blank_auth_prefix__()
+    redirect(conn, to: Path.join(auth_prefix, "/no_access"))
   end
 
   defp fail_login(conn, %Ueberauth.Auth{} = auth, reason, audit_context) do

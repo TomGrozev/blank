@@ -176,6 +176,27 @@ defmodule Blank.ConfigTest do
     end
   end
 
+  describe "access_filter/0" do
+    test "returns the configured filter" do
+      original = Application.get_env(:blank, :access_filter)
+      on_exit(fn -> restore_env(:access_filter, original) end)
+
+      filter = [{"groups", ["staff"]}]
+      Application.put_env(:blank, :access_filter, filter)
+
+      assert Config.access_filter() == filter
+    end
+
+    test "returns an empty list when unset" do
+      original = Application.get_env(:blank, :access_filter)
+      on_exit(fn -> restore_env(:access_filter, original) end)
+
+      Application.delete_env(:blank, :access_filter)
+
+      assert Config.access_filter() == []
+    end
+  end
+
   describe "repo/0" do
     test "returns the configured repo" do
       assert Config.repo() == TestApp.Repo
@@ -199,4 +220,7 @@ defmodule Blank.ConfigTest do
       assert_raise ArgumentError, fn -> Config.repo() end
     end
   end
+
+  defp restore_env(key, nil), do: Application.delete_env(:blank, key)
+  defp restore_env(key, value), do: Application.put_env(:blank, key, value)
 end

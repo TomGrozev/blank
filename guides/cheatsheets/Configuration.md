@@ -10,12 +10,27 @@ Blank uses several config namespaces. This page is the complete reference for ev
 | `:repo` | `module()` | — (required) | Your Ecto Repo module. |
 | `:use_local_timezone` | `boolean()` | `false` | Display timestamps in the browser's timezone instead of UTC. |
 | `:additional_exporters` | `[module()]` | `[]` | Custom exporter modules to appear in the export dropdown. Each must implement the `Blank.Exporter` behaviour. |
+| `:access_filter` | `[{atom() \| String.t(), [String.t()]}]` | `[]` | IdP sign-in gate: each condition is a claim name with a list of accepted values, and all conditions must match for sign-in to proceed. See below. |
 | `:force_ecto_schema` | `boolean()` | `false` | Force Ecto schema even if `ArangoXEcto` is available. Compile-time only. |
 
 Blank defines the `Blank.Accounts.User` schema and ships the migration for the
 `blank_users` table, so the host database has one identity table. There is no
 key for a host user schema or user table. Authentication and authorization have
 their own namespaces below.
+
+### Access filter (`config :blank, access_filter`)
+
+The access filter gates IdP sign-in on IdP claims:
+
+```elixir
+config :blank, access_filter: [
+  {"http://schemas.microsoft.com/ws/2008/06/identity/claims/role", ["BlankAdmin"]}
+]
+```
+
+Each condition is a `{claim, values}` pair, where `claim` is an atom or a string naming an IdP claim and `values` is a list of accepted strings. All conditions must match for sign-in to proceed. Values compare as exact strings with case ignored. If the claim's value is a list (for example a `groups` claim), the condition matches when any element of the list is in `values`. An empty filter admits everyone; an empty `values` list matches nothing.
+
+Blank reads the claims from the IdP response that ueberauth puts in `auth.extra.raw_info` and does not store them. The filter is checked at every IdP sign-in, for new and existing users. A user who fails it sees the No access page and their user status does not change. Local email/password users and users holding `:system_admin` skip the filter.
 
 ## Auth config (`config :blank, :auth, ...`)
 
@@ -60,7 +75,8 @@ config :blank,
   endpoint: MyAppWeb.Endpoint,
   repo: MyApp.Repo,
   use_local_timezone: true,
-  additional_exporters: [MyApp.Exporters.PDFExporter]
+  additional_exporters: [MyApp.Exporters.PDFExporter],
+  access_filter: [{"groups", ["blank-admins"]}]
 
 config :blank, :auth,
   local_login: :dev_only,
@@ -88,3 +104,4 @@ Blank validates config at application start. Invalid config raises at boot:
 | `:roles` is not a list of atoms | Boot-time `Blank.Errors.InvalidConfigError` |
 | `:local_login` is `:disabled` with no ueberauth providers | Boot-time `Blank.Errors.InvalidConfigError` |
 | Invalid role returned from a role mapper | Login failure (runtime, not boot failure) |
+| Malformed `:access_filter` (not a list of `{claim, values}` pairs) | Boot-time `Blank.Errors.InvalidConfigError` |

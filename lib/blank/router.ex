@@ -118,6 +118,7 @@ defmodule Blank.Router do
           live_session session_name, session_opts do
             live("/log_in", Blank.Pages.LoginLive, :new)
             live("/status", Blank.Pages.StatusLive, :status)
+            live("/no_access", Blank.Pages.NoAccessLive, :index)
           end
 
           post "/log_in", Blank.Controllers.SessionController, :create
