@@ -6,7 +6,8 @@ config :blank,
   repo: TestApp.Repo,
   use_local_timezone: false,
   additional_exporters: [],
-  authorization: [roles: [:content_editor]]
+  authorization: [roles: [:content_editor]],
+  identity: [external_id_claim: %{google: "external_id", github: "external_id"}]
 
 # Configure the test endpoint
 config :test_app, TestAppWeb.Endpoint,

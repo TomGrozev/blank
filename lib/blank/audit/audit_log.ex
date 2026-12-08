@@ -79,6 +79,7 @@ defmodule Blank.Audit.AuditLog do
     "accounts.logout" => ~w(email provider),
     "accounts.user_created" => ~w(email roles),
     "accounts.roles_updated" => ~w(user_id roles before_roles source),
+    "accounts.external_id_updated" => ~w(user_id external_id before_external_id),
     "accounts.status_changed" => ~w(user_id from_status to_status reason),
     "*.create" => ~w(item_id),
     "*.create_multiple" => ~w(item_ids),

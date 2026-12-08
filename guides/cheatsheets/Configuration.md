@@ -58,6 +58,20 @@ Blank reads the claims from the IdP response that ueberauth puts in `auth.extra.
 | `:role_mapper` | `module() \| {module(), keyword()}` | `nil` | Maps IdP claims to roles on login. Plain module is shorthand for `{module, []}`. |
 | `:admin_roles` | `[atom()]` | `[:system_admin]` | Roles that may open the `blank_admin` scope. A signed-in user without one of them is redirected to `:non_admin_home` with a flash, or to the no-access page when `:non_admin_home` is unset. The `can?/3` policy check still governs actions inside the panel. |
 
+## Identity config (`config :blank, :identity, ...`)
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `:external_id_claim` | `map()` | `%{}` | Maps a ueberauth provider to the IdP claim that holds the user's external ID, for example `%{github: "login"}`. Keys are provider atoms (string keys are accepted), values are claim names as strings (atoms are accepted). Blank reads the claim on every IdP sign-in and stores the value on the user. |
+
+```elixir
+config :blank, :identity,
+  external_id_claim: %{
+    github: "login",
+    oidcc: "employee_number"
+  }
+```
+
 ## Ueberauth config (`config :ueberauth, Ueberauth, ...`)
 
 | Key | Type | Default | Description |
@@ -94,6 +108,9 @@ config :blank, :auth,
   idle_timeout: {2, :hours},
   absolute_lifetime: {30, :days}
 
+config :blank, :identity,
+  external_id_claim: %{github: "login"}
+
 config :blank, :authorization,
   roles: [:payment_manager, :content_editor],
   admin_roles: [:system_admin, :ops_admin],
@@ -114,5 +131,6 @@ Blank validates config at application start. Invalid config raises at boot:
 | `:endpoint` or `:repo` not set | Compile-time error via `fetch_env!` |
 | `:roles` is not a list of atoms | Boot-time `Blank.Errors.InvalidConfigError` |
 | `:local_login` is `:disabled` with no ueberauth providers | Boot-time `Blank.Errors.InvalidConfigError` |
+| `:external_id_claim` is not a map of atom or string keys to atom or string values | Boot-time `Blank.Errors.InvalidConfigError` (`caller: :identity`) |
 | Invalid role returned from a role mapper | Login failure (runtime, not boot failure) |
 | Malformed `:access_filter` (not a list of `{claim, values}` pairs) | Boot-time `Blank.Errors.InvalidConfigError` |

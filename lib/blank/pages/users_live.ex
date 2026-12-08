@@ -100,6 +100,20 @@ defmodule Blank.Pages.UsersLive do
         <.button type="submit">Update roles</.button>
       </:actions>
     </.simple_form>
+    <h3>External ID</h3>
+    <.simple_form for={%{}} phx-submit="save-external-id">
+      <label>
+        External ID
+        <input
+          type="text"
+          name="external_id"
+          value={@item.external_id || ""}
+        />
+      </label>
+      <:actions>
+        <.button type="submit">Update external ID</.button>
+      </:actions>
+    </.simple_form>
     """
   end
 
@@ -159,6 +173,18 @@ defmodule Blank.Pages.UsersLive do
       end
     else
       {:noreply, deny_user_edit(socket)}
+    end
+  end
+
+  @impl true
+  def handle_event("save-external-id", params, socket) do
+    if can?(socket.assigns.current_user, :update, %Scope{resource_type: :user}) do
+      update_external_id(socket, Map.get(params, "external_id"))
+    else
+      {:noreply,
+       socket
+       |> put_flash(:error, "You are not authorized to edit users.")
+       |> push_patch(to: socket.assigns.active_link.url)}
     end
   end
 
@@ -237,6 +263,31 @@ defmodule Blank.Pages.UsersLive do
     socket
     |> put_flash(:error, "You are not authorized to edit users.")
     |> push_patch(to: socket.assigns.active_link.url)
+  end
+
+  defp update_external_id(socket, external_id) do
+    case Blank.Accounts.update_external_id(
+           socket.assigns.item,
+           external_id,
+           socket.assigns.audit_context
+         ) do
+      {:ok, _user} ->
+        socket
+        |> put_flash(:info, "External ID updated successfully")
+        |> push_patch(to: socket.assigns.active_link.url)
+        |> then(&{:noreply, &1})
+
+      {:error, %Ecto.Changeset{} = changeset} ->
+        errors =
+          changeset
+          |> Ecto.Changeset.traverse_errors(fn {msg, _opts} -> msg end)
+          |> Enum.map_join("; ", fn {field, msgs} -> "#{field}: #{Enum.join(msgs, ", ")}" end)
+
+        socket
+        |> put_flash(:error, "Failed to update external ID: " <> errors)
+        |> push_patch(to: socket.assigns.active_link.url)
+        |> then(&{:noreply, &1})
+    end
   end
 
   defp allowed_roles do

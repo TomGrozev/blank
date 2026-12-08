@@ -219,6 +219,33 @@ defmodule Blank.Accounts do
     end
   end
 
+  ## External ID
+
+  @doc """
+  Sets or clears a user's external ID and emits an audit log entry.
+
+  The value is trimmed, and an empty value is stored as `nil`. The unique index
+  on `external_id` rejects a value that another user already holds.
+  """
+  @spec update_external_id(User.t(), String.t() | nil, Blank.Audit.AuditLog.t()) ::
+          {:ok, User.t()} | {:error, Ecto.Changeset.t()}
+  def update_external_id(%User{} = user, external_id, audit_context) do
+    changeset = User.external_id_changeset(user, %{external_id: external_id})
+
+    Ecto.Multi.new()
+    |> Ecto.Multi.update(:user, changeset)
+    |> Audit.multi(audit_context, "accounts.external_id_updated", %{
+      user_id: user.id,
+      external_id: Ecto.Changeset.get_field(changeset, :external_id),
+      before_external_id: user.external_id
+    })
+    |> Blank.Config.repo().transaction()
+    |> case do
+      {:ok, %{user: user}} -> {:ok, user}
+      {:error, :user, changeset, _} -> {:error, changeset}
+    end
+  end
+
   ## Status
 
   @doc """

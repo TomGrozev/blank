@@ -1,5 +1,6 @@
 defmodule Blank.UeberauthTest do
-  use ExUnit.Case, async: true
+  # Not async: mutates the global :blank application config
+  use ExUnit.Case, async: false
 
   doctest Blank.Ueberauth, import: true
 
@@ -103,5 +104,110 @@ defmodule Blank.UeberauthTest do
       # Should fall back to Phoenix.Naming.humanize
       assert result == Phoenix.Naming.humanize(unique)
     end
+  end
+
+  describe "external_id/1" do
+    test "with a plain string-keyed raw info map, returns the claim value" do
+      with_external_id_claim(%{google: "external_id"}, fn ->
+        auth = auth(%{"external_id" => "EXT-1"})
+
+        assert Ueberauth.external_id(auth) == "EXT-1"
+      end)
+    end
+
+    test "with a claims map, returns the claim value" do
+      with_external_id_claim(%{google: "external_id"}, fn ->
+        auth = auth(%{"claims" => %{"external_id" => "EXT-2"}})
+
+        assert Ueberauth.external_id(auth) == "EXT-2"
+      end)
+    end
+
+    test "with a userinfo map, returns the claim value" do
+      with_external_id_claim(%{google: "external_id"}, fn ->
+        auth = auth(%{"userinfo" => %{"external_id" => "EXT-3"}})
+
+        assert Ueberauth.external_id(auth) == "EXT-3"
+      end)
+    end
+
+    test "with all three sources present, returns the claims value" do
+      with_external_id_claim(%{google: "external_id"}, fn ->
+        auth =
+          auth(%{
+            "external_id" => "from_raw",
+            "claims" => %{"external_id" => "from_claims"},
+            "userinfo" => %{"external_id" => "from_userinfo"}
+          })
+
+        assert Ueberauth.external_id(auth) == "from_claims"
+      end)
+    end
+
+    test "with an integer claim value, returns it as a string" do
+      with_external_id_claim(%{google: "external_id"}, fn ->
+        auth = auth(%{"external_id" => 12_345})
+
+        assert Ueberauth.external_id(auth) == "12345"
+      end)
+    end
+
+    test "with a claims map without the claim, returns the userinfo value" do
+      with_external_id_claim(%{google: "external_id"}, fn ->
+        auth =
+          auth(%{
+            "claims" => %{"sub" => "subject"},
+            "userinfo" => %{"external_id" => "EXT-4"}
+          })
+
+        assert Ueberauth.external_id(auth) == "EXT-4"
+      end)
+    end
+
+    test "returns nil when the claim is missing" do
+      with_external_id_claim(%{google: "external_id"}, fn ->
+        auth = auth(%{"sub" => "subject"})
+
+        assert Ueberauth.external_id(auth) == nil
+      end)
+    end
+
+    test "returns nil when no claim is configured for the provider" do
+      with_external_id_claim(%{github: "external_id"}, fn ->
+        auth = auth(%{"external_id" => "EXT-1"})
+
+        assert Ueberauth.external_id(auth) == nil
+      end)
+    end
+
+    test "returns nil when the auth has no raw info" do
+      with_external_id_claim(%{google: "external_id"}, fn ->
+        auth = %Elixir.Ueberauth.Auth{provider: :google, uid: "uid-1"}
+
+        assert Ueberauth.external_id(auth) == nil
+      end)
+    end
+  end
+
+  defp auth(raw_info) do
+    %Elixir.Ueberauth.Auth{
+      provider: :google,
+      uid: "uid-1",
+      extra: %Elixir.Ueberauth.Auth.Extra{raw_info: raw_info}
+    }
+  end
+
+  defp with_external_id_claim(claims, fun) do
+    original = Application.get_env(:blank, :identity)
+
+    on_exit(fn ->
+      case original do
+        nil -> Application.delete_env(:blank, :identity)
+        value -> Application.put_env(:blank, :identity, value)
+      end
+    end)
+
+    Application.put_env(:blank, :identity, external_id_claim: claims)
+    fun.()
   end
 end
