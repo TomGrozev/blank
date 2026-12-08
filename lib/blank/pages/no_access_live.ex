@@ -3,36 +3,42 @@ defmodule Blank.Pages.NoAccessLive do
 
   use Blank.Web, :live_view
 
+  import Blank.Components.StatusCard
+
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="flex min-h-full flex-col justify-center py-12 sm:px-6 lg:px-8">
-      <div class="sm:mx-auto sm:w-full sm:max-w-md">
-        <.logo class="mx-auto h-10 w-auto" />
-      </div>
-
-      <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-lg">
-        <div class="overflow-hidden bg-base-300 shadow ring-1 ring-inset ring-base-100 sm:rounded-xl">
-          <div class="px-6 py-8 sm:px-10">
-            <h1 class="text-xl font-bold tracking-tight">No access</h1>
-            <p class="mt-3 text-sm leading-6 text-base-content/80">
-              This account cannot sign in. Please ask an admin for access.
-            </p>
-
-            <div class="mt-8 border-t border-base-100 pt-5">
-              <a href={Path.join(@auth_prefix, "/log_in")} class="btn btn-primary mt-4 w-full">
-                Back to sign in
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <.status_card
+      title="No access"
+      icon="hero-shield-exclamation"
+      tone="error"
+    >
+      <p>
+        This account does not have access. Please ask an admin for access.
+      </p>
+      <:footer>
+        <.link
+          :if={@current_user}
+          href={Path.join(@auth_path_prefix, "/log_out")}
+          method="delete"
+          class="btn btn-primary mt-4 w-full"
+        >
+          Sign out
+        </.link>
+        <a
+          :if={!@current_user}
+          href={Path.join(@auth_path_prefix, "/log_in")}
+          class="btn btn-primary mt-4 w-full"
+        >
+          Back to sign in
+        </a>
+      </:footer>
+    </.status_card>
     """
   end
 
   @impl true
   def mount(_params, _session, socket) do
-    {:ok, assign(socket, :auth_prefix, socket.router.__blank_auth_prefix__())}
+    {:ok, assign(socket, :auth_path_prefix, socket.router.__blank_auth_prefix__())}
   end
 end

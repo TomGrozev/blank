@@ -147,6 +147,36 @@ defmodule Blank.ConfigTest do
     end
   end
 
+  describe "admin_roles/0" do
+    test "returns the default [:system_admin] when not configured" do
+      assert Config.admin_roles() == [:system_admin]
+    end
+
+    test "with a config change made after boot returns the new roles" do
+      original_config = Application.get_env(:blank, :authorization)
+      on_exit(fn -> Application.put_env(:blank, :authorization, original_config) end)
+
+      Application.put_env(:blank, :authorization, admin_roles: [:member])
+
+      assert Config.admin_roles() == [:member]
+    end
+  end
+
+  describe "non_admin_home/0" do
+    test "returns nil when not configured" do
+      assert Config.non_admin_home() == nil
+    end
+
+    test "with a config change made after boot returns the new path" do
+      original_home = Application.get_env(:blank, :non_admin_home)
+      on_exit(fn -> Application.put_env(:blank, :non_admin_home, original_home) end)
+
+      Application.put_env(:blank, :non_admin_home, "/test/searchable_select")
+
+      assert Config.non_admin_home() == "/test/searchable_select"
+    end
+  end
+
   describe "role_mapper_config/0" do
     test "returns nil when no role mapper is configured" do
       assert Config.role_mapper_config() == nil

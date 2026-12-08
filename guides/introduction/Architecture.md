@@ -41,7 +41,7 @@ Three macros in `Blank.Router` wire the admin panel into your Phoenix router.
 
 `blank_auth "/auth"` installs the sign-in routes: the login page (`/auth/log_in`), password session creation, the ueberauth request and callback (`/auth/:provider` and `/auth/:provider/callback`), and sign-out (`/auth/log_out`). A signed-out user who opens a protected page is redirected to the login page.
 
-The macro creates an unauthenticated scope that pipes through `redirect_if_user_is_authenticated`, so a signed-in user who opens the sign-in page is bounced to the dashboard. It accepts custom `:live_session_name` and `:on_mount` values. The sign-in routes use Blank's `:blank_browser` pipeline, which sets up session fetching, CSRF protection, the root layout, current user loading, and audit context initialization.
+The macro creates an unauthenticated scope that pipes through `redirect_if_user_is_authenticated`, so a signed-in user who opens the sign-in page goes to their landing path: the saved return path or the admin panel for an admin, `non_admin_home` or the no-access page for a non-admin. It accepts custom `:live_session_name` and `:on_mount` values. The sign-in routes use Blank's `:blank_browser` pipeline, which sets up session fetching, CSRF protection, the root layout, current user loading, and audit context initialization.
 
 `blank_admin` requires `blank_auth`. A router that mounts `blank_admin` without `blank_auth` fails to compile. The old sign-in routes under the admin prefix return 404, with no alias.
 
@@ -54,6 +54,8 @@ The macro creates an unauthenticated scope that pipes through `redirect_if_user_
 - **An authenticated LiveView session** mounted with `on_mount` hooks for auth enforcement, navigation, and authorization
 
 The built-in pages and routes are **always installed**. They cannot be disabled. After the shell is wired, you declare resource pages inside the `blank_admin` block.
+
+The whole scope also has a role gate, enforced by a plug and an `on_mount` hook from `config :blank, :authorization, admin_roles:` (default `[:system_admin]`). A user without an admin role is redirected away with a flash; this is separate from the fine-grained `can?/3` check that governs actions inside the panel.
 
 ### `admin_page`
 

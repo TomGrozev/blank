@@ -18,6 +18,29 @@ The login page is at `/auth/log_in`. Password sign-in posts to the same path, th
 
 A router that mounts `blank_admin` without `blank_auth` fails to compile. See the [Routing guide](../howtos/Routing.md) for the macro options and for a custom sign-in path.
 
+## The Admin Gate and Non-Admin Landing
+
+Sign-in and entry to the panel are separate checks. Sign-in proves who the user is; the admin gate decides whether they may open the `blank_admin` scope.
+
+The gate admits users whose roles contain at least one role from `config :blank, :authorization, admin_roles:`, which defaults to `[:system_admin]`:
+
+```elixir
+config :blank, :authorization, admin_roles: [:system_admin, :ops_admin]
+```
+
+A signed-in user without one of these roles is refused every route in the panel, including the built-in pages and the `/download` and `/qrcode` export routes. The refusal redirects to `non_admin_home` with the flash `You do not have access to the admin panel.` When `non_admin_home` is unset, the user sees a no-access page at `<blank_auth prefix>/no_access`, for example `/auth/no_access`.
+
+Landing after sign-in follows the same rule:
+
+| Who | Where they land |
+|---|---|
+| Admin | The saved return path, or the admin panel when there is none |
+| Non-admin | `non_admin_home`, or the no-access page when it is unset |
+
+A user who holds an admin role and a non-admin role such as `:member` follows the admin rule. A signed-in non-admin who opens the sign-in page is sent to the same landing path.
+
+The gate decides who may open the panel. Inside it, the `can?/3` policy check still governs each action; see the [Authorization guide](Authorization.md).
+
 ## Local Login
 
 Local login is controlled by a single config key:

@@ -266,6 +266,119 @@ defmodule Blank.Plugs.AuthTest do
     end
   end
 
+  # ── require_admin/2 ──
+
+  describe "require_admin/2" do
+    test "passes through when current_user holds an admin role" do
+      user = user_fixture(%{roles: [:system_admin]})
+
+      conn =
+        Plug.Test.conn(:get, "/admin/settings")
+        |> Plug.Test.init_test_session(%{})
+        |> fetch_flash()
+        |> assign(:current_user, user)
+        |> put_private(:phoenix_router, TestAppWeb.Router)
+
+      result = Auth.require_admin(conn, [])
+
+      assert result == conn
+      refute result.halted
+    end
+
+    test "redirects a member to the no-access page with the gate flash and halts" do
+      user = user_fixture(%{roles: [:member]})
+
+      conn =
+        Plug.Test.conn(:get, "/admin/settings")
+        |> Plug.Test.init_test_session(%{})
+        |> fetch_flash()
+        |> assign(:current_user, user)
+        |> put_private(:phoenix_router, TestAppWeb.Router)
+
+      result = Auth.require_admin(conn, [])
+
+      assert result.halted
+      assert redirected_to(result) == "/auth/no_access"
+
+      assert get_flash(result) == %{
+               "error" => "You do not have access to the admin panel."
+             }
+    end
+
+    test "redirects to non_admin_home when it is configured" do
+      user = user_fixture(%{roles: [:member]})
+
+      conn =
+        Plug.Test.conn(:get, "/admin/settings")
+        |> Plug.Test.init_test_session(%{})
+        |> fetch_flash()
+        |> assign(:current_user, user)
+        |> put_private(:phoenix_router, TestAppWeb.Router)
+
+      with_non_admin_home("/test/searchable_select", fn ->
+        result = Auth.require_admin(conn, [])
+
+        assert result.halted
+        assert redirected_to(result) == "/test/searchable_select"
+      end)
+    end
+
+    test "redirects a nil current_user to the no-access page" do
+      conn =
+        Plug.Test.conn(:get, "/admin/settings")
+        |> Plug.Test.init_test_session(%{})
+        |> fetch_flash()
+        |> assign(:current_user, nil)
+        |> put_private(:phoenix_router, TestAppWeb.Router)
+
+      result = Auth.require_admin(conn, [])
+
+      assert result.halted
+      assert redirected_to(result) == "/auth/no_access"
+    end
+  end
+
+  # ── on_mount/4 :ensure_admin ──
+
+  describe "on_mount/4 :ensure_admin" do
+    test "returns {:cont, socket} when the user holds an admin role" do
+      user = user_fixture(%{roles: [:system_admin]})
+      socket = build_socket(%{current_user: user})
+
+      assert {:cont, socket} = Auth.on_mount(:ensure_admin, %{}, %{}, socket)
+      assert socket.assigns.current_user.id == user.id
+    end
+
+    test "returns {:halt, socket} with the gate flash and no-access redirect for a member" do
+      user = user_fixture(%{roles: [:member]})
+      socket = build_socket(%{current_user: user})
+
+      assert {:halt, socket} = Auth.on_mount(:ensure_admin, %{}, %{}, socket)
+
+      assert {:redirect, %{to: "/auth/no_access"}} = socket.redirected
+
+      assert socket.assigns.flash["error"] ==
+               "You do not have access to the admin panel."
+    end
+
+    test "redirects to non_admin_home when it is configured" do
+      user = user_fixture(%{roles: [:member]})
+      socket = build_socket(%{current_user: user})
+
+      with_non_admin_home("/test/searchable_select", fn ->
+        assert {:halt, socket} = Auth.on_mount(:ensure_admin, %{}, %{}, socket)
+        assert {:redirect, %{to: "/test/searchable_select"}} = socket.redirected
+      end)
+    end
+
+    test "returns {:halt, socket} for a nil current_user" do
+      socket = build_socket(%{current_user: nil})
+
+      assert {:halt, socket} = Auth.on_mount(:ensure_admin, %{}, %{}, socket)
+      assert {:redirect, %{to: "/auth/no_access"}} = socket.redirected
+    end
+  end
+
   # ── on_mount/4 — :ensure_authenticated ──
 
   describe "on_mount/4 — :ensure_authenticated" do
@@ -304,6 +417,20 @@ defmodule Blank.Plugs.AuthTest do
                Auth.on_mount(:redirect_if_user_is_authenticated, %{}, session, socket)
 
       assert socket.assigns.current_user.id == user.id
+      assert {:redirect, %{to: "/admin"}} = socket.redirected
+    end
+
+    test "with a signed-in member, redirects to the no-access page" do
+      user = user_fixture(%{roles: [:member]})
+      token = Accounts.generate_user_session_token(user)
+
+      socket = build_socket()
+      session = %{"user_token" => token}
+
+      assert {:halt, socket} =
+               Auth.on_mount(:redirect_if_user_is_authenticated, %{}, session, socket)
+
+      assert {:redirect, %{to: "/auth/no_access"}} = socket.redirected
     end
 
     test "returns {:cont, socket} when user is nil" do
@@ -344,6 +471,36 @@ defmodule Blank.Plugs.AuthTest do
       assert result.halted == true
       assert %{status: 302} = result
     end
+
+    test "redirects a signed-in member to the no-access page" do
+      user = user_fixture(%{roles: [:member]})
+
+      conn =
+        Plug.Test.conn(:get, "/auth/log_in")
+        |> Plug.Test.init_test_session(%{})
+        |> assign(:current_user, user)
+        |> put_private(:phoenix_router, TestAppWeb.Router)
+
+      result = Auth.redirect_if_user_is_authenticated(conn, [])
+
+      assert result.halted
+      assert redirected_to(result) == "/auth/no_access"
+    end
+
+    test "redirects a signed-in member to non_admin_home when it is configured" do
+      user = user_fixture(%{roles: [:member]})
+
+      conn =
+        Plug.Test.conn(:get, "/auth/log_in")
+        |> Plug.Test.init_test_session(%{})
+        |> assign(:current_user, user)
+        |> put_private(:phoenix_router, TestAppWeb.Router)
+
+      with_non_admin_home("/test/searchable_select", fn ->
+        result = Auth.redirect_if_user_is_authenticated(conn, [])
+        assert redirected_to(result) == "/test/searchable_select"
+      end)
+    end
   end
 
   # ── require_authenticated_user/2 ──
@@ -377,4 +534,20 @@ defmodule Blank.Plugs.AuthTest do
       assert location == "/auth/log_in"
     end
   end
+
+  defp with_non_admin_home(path, fun), do: with_config(:non_admin_home, path, fun)
+
+  defp with_config(key, value, fun) do
+    original = Application.get_env(:blank, key)
+    Application.put_env(:blank, key, value)
+
+    try do
+      fun.()
+    after
+      restore_config(key, original)
+    end
+  end
+
+  defp restore_config(key, nil), do: Application.delete_env(:blank, key)
+  defp restore_config(key, value), do: Application.put_env(:blank, key, value)
 end
