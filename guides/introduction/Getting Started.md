@@ -12,7 +12,7 @@ This guide walks you through installing Blank and wiring up your first admin pag
 
 ## Installation
 
-Installation is made to be as simple as possible and can be done in 6 easy steps.
+Installation is made to be as simple as possible and can be done in 7 easy steps.
 
 ### 1. Add the dependency
 
@@ -28,15 +28,6 @@ end
 
 Then run `mix deps.get`.
 
-## Database Adapters
-
-Blank supports two database adapters:
-
-- **Ecto/PostgreSQL** (default) — Use `mix blank.install` or `mix blank.install --adapter ecto_sql`
-- **ArangoDB** — Use `mix blank.install --adapter arango`
-
-The adapter determines which migrations are copied to your app. Choose the adapter that matches your database.
-
 ### 2. Configure your app
 
 Add the configuration to your config file:
@@ -48,16 +39,19 @@ config :blank,
   use_local_timezone: true
 ```
 
-### 3. Run the install command
+### 3. Run the install command and migrations
 
 ```bash
 mix blank.install
+mix ecto.migrate
 ```
 
-This copies the required migrations, adds Blank to your Tailwind sources, and
+`mix blank.install` copies the required migrations, adds Blank to your Tailwind sources, and
 adds `:peer_data`, `:x_headers` and `:user_agent` to your endpoint's
 `connect_info`. The task does not write the `config :blank` block, so keep the
-config from step 2. You will need to run `mix ecto.migrate` afterwards.
+config from step 2.
+
+The adapter defaults to `ecto_sql` (PostgreSQL). If you use ArangoDB, run `mix blank.install --adapter arango` instead: the adapter determines which migrations are copied to your app.
 
 ### 4. Derive Blank.Schema
 
@@ -125,16 +119,24 @@ defmodule MyAppWeb.Admin.ProductsLive do
 end
 ```
 
-That's it — you now have a full CRUD admin panel for your `Product` schema at `/admin/products`.
+### 7. Create your first admin user
+
+```bash
+mix blank.user.new -e admin@example.com -p "Password123!" -n "Admin" --roles system_admin
+```
+
+That's it. Open `/admin/products`, sign in, and you have a full CRUD admin panel for your `Product` schema:
+
+![Blank admin index page: stat cards, search and filter bar, record table, and sidebar navigation](guides/images/screenshots/index.png)
 
 ## Declaring a Blank Schema
 
 When you `@derive Blank.Schema`, you tell Blank how to treat each Ecto schema. The key options are:
 
-- **`fields:`** — a keyword list of field names to their options. You can set `:searchable`, `:sortable`, `:viewable`, `:readonly`, `:label`, `:module` (to override the Field adapter), and more. See `Blank.Schema` and `Blank.Field` for the full reference.
-- **`:identity_field`** — the field used as the display name for records (e.g. `:title` or `:email`). Defaults to the first primary key.
-- **`:order_field`** — the field used for default ordering in list views. Defaults to `{first_pk, :asc}`.
-- **`:create_changeset` / `:update_changeset`** — custom changeset functions. Defaults to the schema's `changeset/2`.
+- **`fields:`**: a keyword list of field names to their options. You can set `:searchable`, `:sortable`, `:viewable`, `:readonly`, `:label`, `:module` (to override the Field adapter), and more. See `Blank.Schema` and `Blank.Field` for the full reference.
+- **`:identity_field`**: the field used as the display name for records (e.g. `:title` or `:email`). Defaults to the first primary key.
+- **`:order_field`**: the field used for default ordering in list views. Defaults to `{first_pk, :asc}`.
+- **`:create_changeset` / `:update_changeset`**: custom changeset functions. Defaults to the schema's `changeset/2`.
 
 Blank follows a `*.create` / `*.update` / `*.delete` audit action convention. When a record is created through the admin panel, the audit log is tagged `"products.create"`, and so on. This convention is wired into `Blank.Audit` automatically.
 
@@ -166,9 +168,9 @@ end
 
 You can also implement optional callbacks:
 
-- `c:Blank.AdminPage.stat_query/2` — to define custom statistics for the index page.
-- `c:Blank.AdminPage.render_new/1` — to override the "new" page rendering.
-- `c:Blank.AdminPage.admin_hook/3` — to intercept LiveView lifecycle events.
+- `c:Blank.AdminPage.stat_query/2`: to define custom statistics for the index page.
+- `c:Blank.AdminPage.render_new/1`: to override the "new" page rendering.
+- `c:Blank.AdminPage.admin_hook/3`: to intercept LiveView lifecycle events.
 
 See `Blank.AdminPage` for the full option reference and callback documentation.
 
@@ -202,8 +204,8 @@ See `Blank.Router` for options like custom `:on_mount` callbacks and live sessio
 
 ## Where to next?
 
-- `Blank.Audit` — automatic audit logging on every Admin Page mutation.
-- `Blank.Exporter` — CSV and QR code exports, plus a behaviour for custom Exporter modules.
-- `Blank.Field` — built-in Fields and the contract for writing your own.
-- `Blank.Stats` — summary statistics on the index page.
-- `Blank.Schema` — all the options you can pass when deriving a Blank Schema.
+- `Blank.Audit`: automatic audit logging on every Admin Page mutation.
+- `Blank.Exporter`: CSV and QR code exports, plus a behaviour for custom Exporter modules.
+- `Blank.Field`: built-in Fields and the contract for writing your own.
+- `Blank.Stats`: summary statistics on the index page.
+- `Blank.Schema`: all the options you can pass when deriving a Blank Schema.

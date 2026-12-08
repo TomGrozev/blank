@@ -11,6 +11,8 @@ The import feature is wired into every Admin Page by default. When an Admin clic
 
 Every row is validated through the schema's changeset function. The entire batch runs inside an `Ecto.Multi` transaction — if any row fails validation, nothing is inserted. Successful imports emit an audit event under `{resource_type}.create_multiple`.
 
+![CSV import modal at the field mapping step, mapping CSV columns to schema fields](guides/images/screenshots/import.png)
+
 ## The import button
 
 Every Admin Page gets an import button in the index page's action bar by default:

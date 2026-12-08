@@ -25,33 +25,11 @@ Each layer is independent — the AdminPage layer consumes schemas and fields, b
 
 ## High-level diagram
 
-```
-┌──────────────────────────────────────────────────────────────────────┐
-│                          Your Phoenix App                             │
-├──────────────────────────────────────────────────────────────────────┤
-│  Router                                                                │
-│  │                                                                     │
-│  ├─ blank_auth "/auth" ───── Sign-in page, ueberauth, sign-out        │
-│  │                                                                     │
-│  ├─ blank_admin "/admin" ─┬─ AdminPage (User)      index / show /     │
-│  │                        ├─ AdminPage (Order)      edit  / new  /    │
-│  │                        ├─ AdminPage (Product)    import / export    │
-│  │                        └─ Built-in pages ── Profile, Settings,     │
-│  │                                              Audit, Users          │
-│  │                                                                     │
-│  └─ Your application routes                                            │
-├──────────────────────────────────────────────────────────────────────┤
-│  Blank Core                                                           │
-│  │                                                                     │
-│  ├─ AdminPage behaviour  ── uses ── Schema protocol ── Field component│
-│  ├─ Authorization        ── uses ── Policy modules ── Role mappers    │
-│  ├─ Audit logging        ── feeds ── LiveView audit stream            │
-│  ├─ Exporters            ── CSV, QR code, custom                      │
-│  └─ Stats                ── Value, custom query                       │
-├──────────────────────────────────────────────────────────────────────┤
-│  Phoenix LiveView  /  Ecto  /  Ueberauth  /  Flop                    │
-└──────────────────────────────────────────────────────────────────────┘
-```
+![Blank's three layers: your Phoenix app with its router and admin pages, the Blank core modules, and the Phoenix, Ecto, Ueberauth and Flop platform underneath](guides/images/architecture-overview.svg)
+
+Your router mounts the sign-in and admin scopes. Admin pages, schemas, fields, authorization,
+audit, exporters and stats are all library modules inside the Blank core. The whole thing runs on
+Phoenix LiveView, Ecto, Ueberauth and Flop.
 
 ---
 
@@ -117,6 +95,8 @@ The LiveView callbacks are uniform across all admin pages. Blank handles the fol
 | `"idx-btn-click"` | Handles custom index button clicks (patch, navigate, or custom function) |
 
 Any event not handled internally is forwarded to your `admin_hook/3` callback, giving you a safe extension point without overriding generated code.
+
+![Sequence from browser request through the LiveView session, admin page, context and repo, back to an HTML diff](guides/images/request-lifecycle.svg)
 
 ### Configuration
 
@@ -194,9 +174,11 @@ Each field in a Blank admin page is rendered by a **LiveComponent** module in `B
 
 | Context | Function | Example |
 |---|---|---|
-| **Display** (show page, table cell) | `render_display/1` | Plain text, formatted date, boolean badge |
+| **List** (index table cell) | `render_list/1` (optional; defaults to `render_display/1`) | Plain text, formatted date, boolean badge |
+| **Display** (show page) | `render_display/1` | Plain text, formatted date, boolean badge |
 | **Form** (new/edit page) | `render_form/1` | Text input, checkbox, datetime picker, select dropdown |
-| **Filter** (index filter bar) | `render_filter/1` | Search input, date range |
+
+The index filter bar is built from the field options (`:searchable`, type), not from a render callback.
 
 ### Built-in field modules
 
@@ -239,32 +221,11 @@ Blank supports two authentication modes, configured independently:
 
 ### Login flow
 
-```
-User visits /auth/log_in
-         │
-         ├─ Local login enabled?
-         │     ├─ Yes ── Render email + password form
-         │     │           POST /auth/log_in
-         │     │           │
-         │     │           ├─ Valid creds ── Create session token
-         │     │           │                   Run role mapper (if configured)
-         │     │           │                   Redirect to /admin
-         │     │           └─ Invalid ── Re-render with error
-         │     │
-         │     └─ No ──── Render Ueberauth provider buttons
-         │                 Click provider
-         │                 │
-         │                 ├─ /auth/:provider
-         │                 └─ /auth/:provider/callback
-         │                       │
-         │                       ├─ Success ── Find or create user
-         │                       │                Run role mapper
-         │                       │                Create session token
-         │                       │                Redirect to /admin
-         │                       └─ Failure ── Redirect to /auth/log_in with error
-         │
-Session stored in `blank_users_tokens` table.
-```
+![Sign-in decision flow: local login or an Ueberauth provider, ending in a session token and the admin dashboard](guides/images/authentication-flow.svg)
+
+Local login posts the form to `/auth/log_in`. Provider sign-in goes through `/auth/:provider` and
+`/auth/:provider/callback`, where Blank finds or creates the user. Both paths run the role mapper
+when one is configured and store the session in the `blank_users_tokens` table.
 
 ### Session management
 
@@ -279,6 +240,8 @@ Session stored in `blank_users_tokens` table.
 
 Authorization in Blank is **deny by default** with a break-glass mechanism.
 
+![Authorization decision flow: mount-time coarse check, then can?/3 with the system_admin short circuit and the policy module](guides/images/authorization-flow.svg)
+
 ### Coarse-grained authorization (on mount)
 
 Every LiveView mount in the authenticated session runs the `{Blank.Authorization, :authorize}` `on_mount` hook:
@@ -292,18 +255,7 @@ Pages that do not declare `@blank_resource_type` (e.g., dashboard, profile, sett
 
 ### Fine-grained authorization (can?/3)
 
-```
-can?(user, action, scope)
-         │
-         ├─ user has :system_admin role?
-         │     └─ Yes ── return true (break-glass)
-         │
-         └─ No ──── delegate to configured policy module
-                      Blank.Config.policy_module().policy(user, action, scope)
-                      │
-                      ├─ true  ── action allowed
-                      └─ false ── action denied
-```
+`can?/3` checks for the `:system_admin` role first. Every other user is delegated to the configured policy module.
 
 - `user` — the current user struct (must have a `:roles` key with a list of atom roles)
 - `action` — an atom like `:list`, `:read`, `:create`, `:update`, `:delete`
@@ -340,21 +292,9 @@ Every CRUD operation through Blank is automatically audited.
 
 ### How it works
 
-```
-AdminPage performs save / delete
-         │
-         ├─ Context.create/4 ──── Blank.Audit.log!(ctx, "item.create", params)
-         ├─ Context.update/5 ──── Blank.Audit.log!(ctx, "item.update", params)
-         └─ Context.delete/3 ──── Blank.Audit.log!(ctx, "item.delete", params)
-                  │
-                  ├─ Insert row into blank_audit_logs table
-                  │     (user_id, action, extra metadata, user_agent, ip)
-                  │
-                  └─ PubSub.broadcast("audit:logs", {:audit_log, log})
-                           │
-                           └─ Audit viewer LiveView receives broadcast
-                                Updates stream in real-time
-```
+![Audit log page listing recent record changes with the acting user, action, and timestamp](guides/images/screenshots/audit.png)
+
+Each context function calls `Blank.Audit.log!/4` with the action name and params. The log row stores the user id, action, metadata, user agent and IP, and every insert is broadcast on the `"audit:logs"` topic.
 
 ### Update tracking
 
@@ -383,29 +323,11 @@ Exports allow users to download records in various formats.
 
 ### How an export works
 
-```
-User on index page clicks "Export {plural_name}"
-         │
-         ├─ Push patch to :export live_action
-         │     Opens modal: select CSV or QR Code
-         │
-         ├─ POST (phx-click) with chosen exporter
-         │
-         ├─ Blank.Exporter.export(exporter, repo, schema, fields)
-         │     │
-         │     ├─ Stream all records via Context.list_schema/3
-         │     ├─ Map each record through exporter.process/2
-         │     ├─ Write stream to temp file via exporter.save/2
-         │     │     Path: <tmp_dir>/blank/export_<name>_<uuid>.<ext>
-         │     │
-         │     └─ Register file with Blank.DownloadAgent
-         │          Returns download ID
-         │
-         ├─ Push navigate to /admin/download?id=<uuid>
-         │     DownloadAgent serves the file, then schedules cleanup
-         │
-         └─ File cleaned up after download
-```
+![Export format selection modal open over the index page](guides/images/screenshots/export.png)
+
+The exporter streams records through `Context.list_schema/3`, transforms each one with `process/2`
+and writes the result with `save/2`. The file goes to `<tmp_dir>/blank/export_<name>_<uuid>.<ext>`
+and is registered with `Blank.DownloadAgent`, which serves it once and then schedules cleanup.
 
 ### Custom exporters
 
@@ -425,26 +347,9 @@ Stats are summary metrics displayed at the top of the index page, above the reco
 
 ### How stats load
 
-```
-AdminPage mount (:index action)
-         │
-         └─ assign_stats(socket, repo, schema, fields, module)
-              │
-              ├─ For each stat in module.config(:stats):
-              │     │
-              │     ├─ Call stat_func(key, base_query, module)
-              │     │     │
-              │     │     ├─ Returns {:query, query} ── query-based stat
-              │     │     └─ Returns {:value, fun}    ── assign-based stat
-              │     │
-              │     ├─ Value stats evaluated immediately against socket assigns
-              │     └─ Query stats collected, then:
-              │
-              └─ All query stats combined into Ecto.Multi
-                   Run in repo.transaction via start_async(:stats)
-                   │
-                   └─ handle_async(:stats) updates each stat's AsyncResult
-```
+`assign_stats/5` evaluates `:value` stats immediately against the socket. Query stats are collected
+into one `Ecto.Multi`, run through `repo.transaction` inside `start_async(:stats)`, and applied in
+`handle_async(:stats)`. The rendered stat cards sit above the record table on every index page; see the index screenshot in the [Getting Started](./Getting%20Started.md) guide.
 
 ### Built-in stats
 
@@ -501,7 +406,7 @@ Blank exposes well-defined extension points (Elixir behaviours) rather than aski
 |---|---|---|
 | Custom exporter | `Blank.Exporter` | `display?/1`, `name/0`, `icon/0`, `ext/0`, `process/2`, `save/2` |
 | Custom stats | `Blank.Stats` | `query/3`, `render/1` |
-| Custom field | `Blank.Field` | `render_display/1`, `render_form/1`, `render_filter/1` |
+| Custom field | `Blank.Field` | `render_display/1`, `render_list/1`, `render_form/1` |
 | Policy module | `policy/3` convention | `policy(user, action, scope)` returning boolean |
 | Role mapper | convention | Maps IdP claims to Blank role atoms |
 
@@ -517,14 +422,11 @@ Where possible, Blank shifts work to compile time. The `@derive` annotation gene
 
 ## Application supervisor
 
-The `Blank.Application` OTP application starts a minimal supervision tree:
+The `Blank.Application` OTP application starts a minimal supervision tree with three children under a `:one_for_one` supervisor:
 
-```
-Blank.Application
-├── Phoenix.PubSub (Blank.PubSub)    — Broadcast channel for audit logs
-├── Blank.DownloadAgent              — Manages temp export file lifecycle
-└── Blank.Presence                   — Tracks active admin users via Phoenix.Presence
-```
+- `Blank.PubSub`: the Phoenix PubSub server used for audit log broadcasting and live updates
+- `Blank.DownloadAgent`: tracks generated export files and serves them once before cleanup
+- `Blank.Presence`: tracks connected LiveView sessions
 
 At boot, it also validates your Ueberauth and authorization configuration, failing fast with clear error messages if something is misconfigured.
 

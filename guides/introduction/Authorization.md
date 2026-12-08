@@ -21,6 +21,8 @@ Blank.Authorization.can?(admin, :create, %Blank.Scope{resource_type: :order})
 
 Every call to `can?/3` first checks for the **break-glass** `:system_admin` role. If the Admin holds it, the call short-circuits to `true`. Otherwise, it dispatches to your configured policy module.
 
+![Authorization flow from mount-time resource check through can?/3, the system_admin short circuit and the policy module](guides/images/authorization-flow.svg)
+
 ## Roles
 
 ### Built-in roles

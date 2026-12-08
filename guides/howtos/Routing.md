@@ -12,6 +12,19 @@ Blank provides three routing macros you import into your Phoenix Router:
 
 Under the hood these are thin wrappers around Phoenix's `scope`, `live_session`, and `live` macros. You can mix Blank routes with your existing app routes in the same router.
 
+The macros produce these routes (paths shown with the prefixes `/auth`, `/admin`, and `/products`):
+
+| Macro | Route | Purpose |
+|-------|-------|---------|
+| `blank_auth` | `/auth/log_in` (GET and POST) | Sign-in page and session creation |
+| `blank_auth` | `/auth/:provider`, `/auth/:provider/callback` | Ueberauth request and callback |
+| `blank_auth` | `/auth/log_out` (DELETE) | Sign-out |
+| `blank_admin` | `/admin` | Dashboard (home page) |
+| `blank_admin` | `/admin/profile`, `/admin/settings`, `/admin/audit`, `/admin/admins` | Built-in pages: profile, settings, audit viewer, user management |
+| `blank_admin` | `/admin/download`, `/admin/qrcode` | Export file downloads |
+| `admin_page` | `/products`, `/products/new`, `/products/:id`, `/products/:id/edit` | Index, new, show, and edit for the resource |
+| `admin_page` | `/products/import`, `/products/export` | Import and export modals |
+
 ## Basic routing
 
 The minimal setup mounts an admin panel at `/admin` with one admin page:

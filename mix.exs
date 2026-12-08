@@ -118,7 +118,7 @@ defmodule Blank.MixProject do
 
   defp docs do
     [
-      main: "Blank",
+      main: "readme",
       source_ref: "v#{@version}",
       logo: "priv/static/images/blank-black.png",
       extra_section: "GUIDES",
@@ -127,6 +127,11 @@ defmodule Blank.MixProject do
       extras: extras(),
       before_closing_head_tag: &before_closing_head_tag/1,
       groups_for_extras: groups_for_extras(),
+      # Same relative paths as the repo, so README images resolve on GitHub and HexDocs.
+      assets: %{
+        "guides/images" => "guides/images",
+        "priv/static/images" => "priv/static/images"
+      },
       # groups_for_docs: [
       #   group_for_function("Fields")
       # ],
@@ -195,6 +200,7 @@ defmodule Blank.MixProject do
 
   defp extras do
     [
+      {"README.md", title: "Overview"},
       # Introduction
       "guides/introduction/Getting Started.md",
       "guides/introduction/Authentication.md",

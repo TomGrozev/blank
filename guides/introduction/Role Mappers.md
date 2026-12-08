@@ -15,6 +15,8 @@ This means your IdP is the source of truth for roles. When an admin is added to
 a GitHub team or assigned a group in your OIDC provider, that change takes
 effect on their very next login. No manual role management is required.
 
+![Role mapping flow: IdP claims through the configured mapper, the empty-list member floor, then validation against the allowed roles](guides/images/role-mapping.svg)
+
 ## Configuring a mapper
 
 Set the mapper in your app config under `:blank, :authorization`:

@@ -14,6 +14,8 @@ blank_auth "/auth"
 
 The login page is at `/auth/log_in`. Password sign-in posts to the same path, the ueberauth request goes to `/auth/:provider`, the callback returns to `/auth/:provider/callback`, and sign-out goes to `/auth/log_out`. A signed-out user who opens a protected page is redirected to the login page under this prefix.
 
+![Sign-in flow: local login or an Ueberauth provider, role mapping, session token, redirect to the admin panel](guides/images/authentication-flow.svg)
+
 A router that mounts `blank_admin` without `blank_auth` fails to compile. See the [Routing guide](../howtos/Routing.md) for the macro options and for a custom sign-in path.
 
 ## Local Login
