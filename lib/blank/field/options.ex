@@ -27,6 +27,11 @@ defmodule Blank.Field.Options do
       type: :boolean,
       doc: "Defines whether the field can be sorted by"
     ],
+    filter: [
+      type: :keyword_list,
+      doc:
+        "Options for this field's row in the advanced list filter. A set value makes the field filterable. Use `type: \"select\"` with `options: [...]` for a choice list and `op: :==` for an exact match."
+    ],
     viewable: [
       type: :boolean,
       doc: "Defines whether a field can be viewed on admin pages"

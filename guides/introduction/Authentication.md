@@ -168,6 +168,8 @@ Rejecting and deactivating require a reason. The user row, a row in `blank_user_
 
 New users start as `:active`, and a user row written before the status column existed reads as `:active` too: the SQL migration backfills with a column default, and the custom type loads a missing value as `:active` for the schemaless Arango store.
 
+The Users page lists each user's status and has a status filter. An active user has a Deactivate action that asks for a reason and ends their sessions, so they can no longer sign in. A deactivated or rejected user has a Reactivate action that restores sign-in.
+
 ## Session Management
 
 Blank manages sessions through the `blank_users_tokens` table. When an Admin logs in:
