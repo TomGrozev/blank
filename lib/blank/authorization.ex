@@ -62,6 +62,28 @@ defmodule Blank.Authorization do
   end
 
   @doc """
+  Returns whether the user may authenticate into the admin panel.
+
+  An Admin (see `GLOSSARY.md`) holds at least one role from
+  `Blank.Config.admin_roles/0`, which defaults to `[:system_admin]`. A `nil`
+  user is not an admin.
+
+  ## Examples
+
+      iex> Blank.Authorization.admin?(%Blank.Accounts.User{roles: [:system_admin]})
+      true
+
+      iex> Blank.Authorization.admin?(%Blank.Accounts.User{roles: [:member]})
+      false
+  """
+  @spec admin?(term()) :: boolean()
+  def admin?(nil), do: false
+
+  def admin?(%{roles: roles}) do
+    Enum.any?(Blank.Config.admin_roles(), &(&1 in List.wrap(roles)))
+  end
+
+  @doc """
   LiveView `on_mount` hook that authorizes access at mount time.
 
   Reads the LiveView module's `@blank_resource_type` (exposed via

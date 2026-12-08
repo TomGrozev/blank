@@ -25,6 +25,7 @@ defmodule Blank.Authorization.OnMountTest do
     test "AdminPage auto-injects resource type from :key" do
       # TestAppWeb.Admin.PostLive uses Blank.AdminPage with schema: Post
       # The key is derived as :post from the schema module name
+      Code.ensure_loaded!(PostLive)
       assert function_exported?(PostLive, :__blank_resource_type__, 0)
       assert PostLive.__blank_resource_type__() == :post
     end
@@ -175,10 +176,28 @@ defmodule Blank.Authorization.OnMountTest do
 
       conn = log_in_user(conn, user)
 
-      assert {:error, {:redirect, %{to: "/admin", flash: %{"error" => msg}}}} =
-               live(conn, "/admin/posts")
+      with_admin_roles([:member], fn ->
+        assert {:error, {:redirect, %{to: "/admin", flash: %{"error" => msg}}}} =
+                 live(conn, "/admin/posts")
 
-      assert msg =~ "not authorized"
+        assert msg =~ "not authorized"
+      end)
+    end
+  end
+
+  defp with_admin_roles(roles, fun) do
+    original = Application.get_env(:blank, :authorization, [])
+
+    Application.put_env(
+      :blank,
+      :authorization,
+      Keyword.put(original, :admin_roles, roles)
+    )
+
+    try do
+      fun.()
+    after
+      Application.put_env(:blank, :authorization, original)
     end
   end
 

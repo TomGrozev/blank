@@ -38,10 +38,12 @@ defmodule Blank.Pages.UsersLiveTest do
 
     conn = log_in_user(conn, non_admin_user)
 
-    assert {:error, {:redirect, %{to: _to, flash: flash}}} =
-             live(conn, "/admin/admins/#{target_user.id}/edit")
+    with_admin_roles([:member], fn ->
+      assert {:error, {:redirect, %{to: _to, flash: flash}}} =
+               live(conn, "/admin/admins/#{target_user.id}/edit")
 
-    assert flash["error"] =~ "not authorized"
+      assert flash["error"] =~ "not authorized"
+    end)
   end
 
   test "save-roles event updates roles and creates audit log", %{conn: conn} do
@@ -81,12 +83,14 @@ defmodule Blank.Pages.UsersLiveTest do
 
     conn = log_in_user(conn, non_admin_user)
 
-    assert {:error, {:redirect, %{to: _to, flash: _flash}}} =
-             live(conn, "/admin/admins/#{target_user.id}/edit")
+    with_admin_roles([:member], fn ->
+      assert {:error, {:redirect, %{to: _to, flash: _flash}}} =
+               live(conn, "/admin/admins/#{target_user.id}/edit")
 
-    # Verify the user's roles haven't changed
-    unchanged_user = TestApp.Repo.reload!(target_user)
-    assert unchanged_user.roles == [:member]
+      # Verify the user's roles haven't changed
+      unchanged_user = TestApp.Repo.reload!(target_user)
+      assert unchanged_user.roles == [:member]
+    end)
   end
 
   test "save-roles with invalid roles shows error flash", %{conn: conn} do
@@ -122,5 +126,21 @@ defmodule Blank.Pages.UsersLiveTest do
   defp assert_flash_info(view, expected_message) do
     html = render(view)
     assert html =~ expected_message
+  end
+
+  defp with_admin_roles(roles, fun) do
+    original = Application.get_env(:blank, :authorization, [])
+
+    Application.put_env(
+      :blank,
+      :authorization,
+      Keyword.put(original, :admin_roles, roles)
+    )
+
+    try do
+      fun.()
+    after
+      Application.put_env(:blank, :authorization, original)
+    end
   end
 end
