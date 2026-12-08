@@ -3,9 +3,9 @@ defmodule Blank.Config do
   Configuration management for Blank.
 
   `Blank.Config` is the single owner of Blank's config reads: nothing else reads
-  the `:blank, :authorization` key or the `:blank, :repo` key. It reads config
-  through `Application` and caches only the allowed-role set, through
-  `:persistent_term`.
+  the `:blank, :authorization` key, the `:blank, :repo` key, or the
+  `:blank, :access_filter` key. It reads config through `Application` and caches
+  only the allowed-role set, through `:persistent_term`.
 
   The allowed-role set is the only cached value. `policy_module/0` and
   `role_mapper_config/0` read config at call time, so a config change made after
@@ -99,6 +99,18 @@ defmodule Blank.Config do
       module when is_atom(module) ->
         {module, []}
     end
+  end
+
+  @doc """
+  Returns the configured access filter from `config :blank, :access_filter`.
+
+  Reads at call time, so a config change made after boot is visible on the next
+  call. Returns an empty list when the key is unset; a filter that admits
+  everyone.
+  """
+  @spec access_filter() :: list()
+  def access_filter do
+    Application.get_env(:blank, :access_filter, [])
   end
 
   @doc """

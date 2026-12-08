@@ -64,6 +64,68 @@ defmodule Blank.ApplicationTest do
     end
   end
 
+  # ── validate_access_filter!/0 (via start/2) ──
+
+  describe "validate_access_filter!/0" do
+    test "with a malformed filter returns InvalidConfigError" do
+      original_filter = Application.get_env(:blank, :access_filter)
+
+      on_exit(fn ->
+        case original_filter do
+          nil -> Application.delete_env(:blank, :access_filter)
+          value -> Application.put_env(:blank, :access_filter, value)
+        end
+      end)
+
+      filter = [{"groups", "staff"}]
+      Application.put_env(:blank, :access_filter, filter)
+
+      err =
+        assert_raise InvalidConfigError, fn ->
+          BlankApp.start(:normal, [])
+        end
+
+      assert err.caller == :access_filter
+      assert err.module == Blank.AccessFilter
+      assert err.key == :access_filter
+      assert err.value == filter
+      assert err.source == :app_env
+      assert err.usage =~ "config :blank, access_filter:"
+      assert err.usage =~ "values"
+      assert Exception.message(err) =~ "access_filter"
+    end
+
+    test "with a valid filter returns without raising" do
+      original_filter = Application.get_env(:blank, :access_filter)
+
+      on_exit(fn ->
+        case original_filter do
+          nil -> Application.delete_env(:blank, :access_filter)
+          value -> Application.put_env(:blank, :access_filter, value)
+        end
+      end)
+
+      Application.put_env(:blank, :access_filter, [{"groups", ["staff", "admins"]}])
+
+      assert is_tuple(start_ignoring_already_started())
+    end
+
+    test "with the filter unset returns without raising" do
+      original_filter = Application.get_env(:blank, :access_filter)
+
+      on_exit(fn ->
+        case original_filter do
+          nil -> Application.delete_env(:blank, :access_filter)
+          value -> Application.put_env(:blank, :access_filter, value)
+        end
+      end)
+
+      Application.delete_env(:blank, :access_filter)
+
+      assert is_tuple(start_ignoring_already_started())
+    end
+  end
+
   # ── validate_authorization_config!/0 (via start/2) ──
 
   describe "validate_authorization_config!/0" do
@@ -119,6 +181,19 @@ defmodule Blank.ApplicationTest do
       assert %MapSet{} = roles
       assert MapSet.member?(roles, :system_admin)
       assert MapSet.member?(roles, :member)
+    end
+  end
+
+  # The application is already started by the test harness, so starting it
+  # again fails in the supervisor after the validators pass. Trap the linked
+  # exit so the validators themselves are what the test observes.
+  defp start_ignoring_already_started do
+    previous = Process.flag(:trap_exit, true)
+
+    try do
+      BlankApp.start(:normal, [])
+    after
+      Process.flag(:trap_exit, previous)
     end
   end
 end

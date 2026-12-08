@@ -27,6 +27,12 @@ defmodule Blank.Application do
       config :blank, :auth, local_login: :enabled
   """
 
+  @access_filter_usage """
+  The :access_filter key must be a list of {claim, values} conditions:
+
+      config :blank, access_filter: [{"groups", ["staff", "admins"]}]
+  """
+
   @doc """
   Starts the blank application
   """
@@ -36,6 +42,7 @@ defmodule Blank.Application do
   def start(_, _) do
     validate_ueberauth_config!()
     validate_authorization_config!()
+    validate_access_filter!()
 
     children = [
       # {DynamicSupervisor, name: Blank.DynamicSupervisor, strategy: :one_for_one},
@@ -63,6 +70,24 @@ defmodule Blank.Application do
     # Compute and cache the allowed-set at boot
     Blank.Config.compute_and_cache_allowed_roles()
     :ok
+  end
+
+  defp validate_access_filter! do
+    filter = Blank.Config.access_filter()
+
+    case Blank.AccessFilter.validate(filter) do
+      :ok ->
+        :ok
+
+      {:error, reason} ->
+        raise InvalidConfigError.from_app_env(
+                caller: :access_filter,
+                module: Blank.AccessFilter,
+                key: :access_filter,
+                value: filter,
+                usage: @access_filter_usage <> "\n" <> reason
+              )
+    end
   end
 
   defp validate_ueberauth_config! do

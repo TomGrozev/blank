@@ -103,6 +103,31 @@ Or enable local auth:
 
 This catches misconfiguration at deploy time, not at first login. The login page also independently checks at render time and shows an "Authentication methods are not configured" message if both local login and all ueberauth providers are absent — covering runtime config changes that slip past the boot check.
 
+## Access Filter
+
+The access filter lets you restrict IdP sign-in to users whose IdP claims match your requirements. It is a top-level `:blank` config key (not under `:auth`):
+
+```elixir
+# A generic OIDC claim, such as groups or roles
+config :blank, access_filter: [{"groups", ["staff", "admins"]}]
+
+# Microsoft Entra ID names the role and group claims with URI strings
+config :blank, access_filter: [
+  {"http://schemas.microsoft.com/ws/2008/06/identity/claims/role", ["BlankAdmin"]}
+]
+
+# Auth0 and some other providers namespace custom claims
+config :blank, access_filter: [{"https://example.com/roles", ["admin"]}]
+```
+
+Claim names follow the IdP, so use the name it actually sends. Each condition is a `{claim, values}` pair: `claim` is an atom or a string naming an IdP claim, and `values` is a list of accepted strings. All conditions must match for sign-in to proceed. Values compare as exact strings with case ignored, so `"BlankAdmin"` matches `blankadmin`. If the claim's value is itself a list (for example a `groups` claim from AD FS), the condition matches when any element of that list is in `values`.
+
+An empty filter (`[]`, the default) admits everyone, and an empty `values` list for a condition matches nothing. Blank reads the claims from the IdP response that ueberauth puts in `auth.extra.raw_info` and stores none of them, so nothing on the user row changes when the filter matches or fails.
+
+The filter is checked at every IdP sign-in, for new and existing users alike. A user who fails it sees the No access page at the `/no_access` sign-in route, and their user status does not change: the filter gates sign-in only, because IdP claims can change back (an admin can be moved out of a group and into it again), and a status change such as `:rejected` would not undo itself.
+
+Two kinds of users skip the filter: local email/password users, and users who hold `:system_admin` after the role mapper runs. The `:system_admin` skip exists so that a bad filter cannot lock every admin out of the panel at once.
+
 ## The Unified User Model
 
 Every identity that logs into Blank — whether through email/password or through an IdP — is a row in `blank_users`. The table fields reveal which kind of identity each row represents:
