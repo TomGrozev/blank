@@ -16,7 +16,7 @@ defmodule Blank.Pages.NoAccessLive do
           <div class="px-6 py-8 sm:px-10">
             <h1 class="text-xl font-bold tracking-tight">No access</h1>
             <p class="mt-3 text-sm leading-6 text-base-content/80">
-              This account cannot use Blank. Please ask an admin for access.
+              This account cannot sign in. Please ask an admin for access.
             </p>
 
             <div class="mt-8 border-t border-base-100 pt-5">

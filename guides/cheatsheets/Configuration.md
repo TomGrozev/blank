@@ -20,12 +20,19 @@ their own namespaces below.
 
 ### Access filter (`config :blank, access_filter`)
 
-The access filter gates IdP sign-in on IdP claims:
+The access filter gates IdP sign-in on IdP claims. Claim names follow the IdP, so use the name it actually sends:
 
 ```elixir
+# A generic OIDC claim, such as groups or roles
+config :blank, access_filter: [{"groups", ["staff", "admins"]}]
+
+# Microsoft Entra ID names the role and group claims with URI strings
 config :blank, access_filter: [
   {"http://schemas.microsoft.com/ws/2008/06/identity/claims/role", ["BlankAdmin"]}
 ]
+
+# Auth0 and some other providers namespace custom claims
+config :blank, access_filter: [{"https://example.com/roles", ["admin"]}]
 ```
 
 Each condition is a `{claim, values}` pair, where `claim` is an atom or a string naming an IdP claim and `values` is a list of accepted strings. All conditions must match for sign-in to proceed. Values compare as exact strings with case ignored. If the claim's value is a list (for example a `groups` claim), the condition matches when any element of the list is in `values`. An empty filter admits everyone; an empty `values` list matches nothing.
