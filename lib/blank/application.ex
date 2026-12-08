@@ -27,6 +27,12 @@ defmodule Blank.Application do
       config :blank, :auth, local_login: :enabled
   """
 
+  @identity_usage """
+  The :external_id_claim key must be a map of provider names to claim names:
+
+      config :blank, :identity, external_id_claim: %{google: "external_id"}
+  """
+
   @doc """
   Starts the blank application
   """
@@ -36,6 +42,7 @@ defmodule Blank.Application do
   def start(_, _) do
     validate_ueberauth_config!()
     validate_authorization_config!()
+    validate_identity_config!()
 
     children = [
       # {DynamicSupervisor, name: Blank.DynamicSupervisor, strategy: :one_for_one},
@@ -84,5 +91,34 @@ defmodule Blank.Application do
               )
       end
     end
+  end
+
+  defp validate_identity_config! do
+    case Application.get_env(:blank, :identity, []) |> Keyword.get(:external_id_claim) do
+      nil ->
+        :ok
+
+      claims when is_map(claims) ->
+        unless Enum.all?(claims, &valid_external_id_claim?/1) do
+          raise_identity_config(claims)
+        end
+
+      claims ->
+        raise_identity_config(claims)
+    end
+  end
+
+  defp valid_external_id_claim?({provider, claim}) do
+    (is_atom(provider) or is_binary(provider)) and (is_atom(claim) or is_binary(claim))
+  end
+
+  defp raise_identity_config(value) do
+    raise InvalidConfigError.from_app_env(
+            caller: :identity,
+            module: Blank.Ueberauth,
+            key: :external_id_claim,
+            value: value,
+            usage: @identity_usage
+          )
   end
 end

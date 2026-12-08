@@ -5,11 +5,11 @@ defmodule Blank.Fixtures do
   alias Blank.Accounts.{User, UserStatusChange, UserToken}
 
   # Creates a Blank user through the registration path, so the password is
-  # hashed exactly as it is in production. Accepts `:name`, `:roles` and
-  # `:status` in addition to the registration attributes, with `:roles`
-  # defaulting to `[:system_admin]`; `registration_changeset/2` casts none of
-  # those fields, so they are applied with a plain change and written by the
-  # repo.
+  # hashed exactly as it is in production. Accepts `:name`, `:roles`,
+  # `:status` and `:external_id` in addition to the registration attributes,
+  # with `:roles` defaulting to `[:system_admin]`; `registration_changeset/2`
+  # casts none of those fields, so they are applied with a plain change and
+  # written by the repo.
   @doc false
   def user_fixture(attrs \\ %{}) do
     defaults = %{
@@ -21,9 +21,13 @@ defmodule Blank.Fixtures do
     {name, attrs} = Map.pop(attrs, :name)
     {roles, attrs} = Map.pop(attrs, :roles, [:system_admin])
     {status, attrs} = Map.pop(attrs, :status)
+    {external_id, attrs} = Map.pop(attrs, :external_id)
 
     changes = %{roles: roles, name: name}
     changes = if is_nil(status), do: changes, else: Map.put(changes, :status, status)
+
+    changes =
+      if is_nil(external_id), do: changes, else: Map.put(changes, :external_id, external_id)
 
     {:ok, user} = Accounts.register_user(attrs)
 

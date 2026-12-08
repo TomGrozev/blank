@@ -39,13 +39,20 @@ defmodule Blank.AuthFlowTest do
   end
 
   defp ueberauth_auth(opts) do
+    extra =
+      case Keyword.fetch(opts, :raw_info) do
+        {:ok, raw_info} -> %Ueberauth.Auth.Extra{raw_info: raw_info}
+        :error -> %Ueberauth.Auth.Extra{}
+      end
+
     %Ueberauth.Auth{
       provider: Keyword.get(opts, :provider, :google),
       uid: Keyword.get(opts, :uid, "12345"),
       info: %Ueberauth.Auth.Info{
         email: Keyword.get(opts, :email, "oauth_user@example.com"),
         name: Keyword.get(opts, :name, "OAuth User")
-      }
+      },
+      extra: extra
     }
   end
 
@@ -69,6 +76,20 @@ defmodule Blank.AuthFlowTest do
     on_exit(fn -> Application.put_env(:ueberauth, Ueberauth, original) end)
 
     Application.put_env(:ueberauth, Ueberauth, providers: [])
+    fun.()
+  end
+
+  defp with_external_id_claim(claims, fun) do
+    original = Application.get_env(:blank, :identity)
+
+    on_exit(fn ->
+      case original do
+        nil -> Application.delete_env(:blank, :identity)
+        value -> Application.put_env(:blank, :identity, value)
+      end
+    end)
+
+    Application.put_env(:blank, :identity, external_id_claim: claims)
     fun.()
   end
 
@@ -460,6 +481,80 @@ defmodule Blank.AuthFlowTest do
         |> UeberauthCallbackController.callback(%{"provider" => "google"})
 
       assert %{status: 302} = conn
+    end
+  end
+
+  # ── UeberauthCallbackController.callback/2 with external_id ──
+
+  describe "UeberauthCallbackController.callback/2 with external_id" do
+    test "with a configured claim, stores it at the first sign-in" do
+      with_external_id_claim(%{google: "external_id"}, fn ->
+        auth =
+          ueberauth_auth(
+            email: "ext_first@example.com",
+            uid: "uid_ext_first",
+            raw_info: %{"external_id" => "EXT-1"}
+          )
+
+        conn =
+          build_ueberauth_conn(%{ueberauth_auth: auth})
+          |> UeberauthCallbackController.callback(%{"provider" => "google"})
+
+        assert redirected_to(conn) == "/admin"
+
+        user = Accounts.get_user_by_provider_and_uid(:google, "uid_ext_first")
+        assert user.external_id == "EXT-1"
+      end)
+    end
+
+    test "with a changed claim, overwrites the stored value at a later sign-in" do
+      with_external_id_claim(%{google: "external_id"}, fn ->
+        first_auth =
+          ueberauth_auth(
+            email: "ext_change@example.com",
+            uid: "uid_ext_change",
+            raw_info: %{"external_id" => "EXT-1"}
+          )
+
+        build_ueberauth_conn(%{ueberauth_auth: first_auth})
+        |> UeberauthCallbackController.callback(%{"provider" => "google"})
+
+        second_auth =
+          ueberauth_auth(
+            email: "ext_change@example.com",
+            uid: "uid_ext_change",
+            raw_info: %{"external_id" => "EXT-2"}
+          )
+
+        conn =
+          build_ueberauth_conn(%{ueberauth_auth: second_auth})
+          |> UeberauthCallbackController.callback(%{"provider" => "google"})
+
+        assert redirected_to(conn) == "/admin"
+
+        user = Accounts.get_user_by_provider_and_uid(:google, "uid_ext_change")
+        assert user.external_id == "EXT-2"
+      end)
+    end
+
+    test "with a missing claim leaves external_id nil and signs in" do
+      with_external_id_claim(%{google: "external_id"}, fn ->
+        auth =
+          ueberauth_auth(
+            email: "ext_missing@example.com",
+            uid: "uid_ext_missing",
+            raw_info: %{"sub" => "subject"}
+          )
+
+        conn =
+          build_ueberauth_conn(%{ueberauth_auth: auth})
+          |> UeberauthCallbackController.callback(%{"provider" => "google"})
+
+        assert redirected_to(conn) == "/admin"
+
+        user = Accounts.get_user_by_provider_and_uid(:google, "uid_ext_missing")
+        assert user.external_id == nil
+      end)
     end
   end
 

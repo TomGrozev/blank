@@ -3,9 +3,9 @@ defmodule Blank.Config do
   Configuration management for Blank.
 
   `Blank.Config` is the single owner of Blank's config reads: nothing else reads
-  the `:blank, :authorization` key or the `:blank, :repo` key. It reads config
-  through `Application` and caches only the allowed-role set, through
-  `:persistent_term`.
+  the `:blank, :authorization`, `:blank, :identity` or `:blank, :repo` key. It
+  reads config through `Application` and caches only the allowed-role set,
+  through `:persistent_term`.
 
   The allowed-role set is the only cached value. `policy_module/0` and
   `role_mapper_config/0` read config at call time, so a config change made after
@@ -100,6 +100,52 @@ defmodule Blank.Config do
         {module, []}
     end
   end
+
+  @doc """
+  Returns the claim name configured for a Ueberauth provider, or `nil` when the
+  provider has no configured claim.
+
+  Reads from `config :blank, :identity, external_id_claim: %{provider => claim}`.
+  The provider key and the claim may be atoms or strings. The claim is returned
+  as a string. Reads at call time, so a config change made after boot is
+  visible on the next call.
+
+  ## Configuration
+
+      # config :blank, :identity, external_id_claim: %{google: "external_id"}
+      external_id_claim(:google) #=> "external_id"
+
+      external_id_claim(:github) #=> nil
+  """
+  @spec external_id_claim(atom()) :: String.t() | nil
+  def external_id_claim(provider) when is_atom(provider) do
+    config = identity_config()
+
+    if Keyword.keyword?(config) do
+      case Keyword.get(config, :external_id_claim, %{}) do
+        claims when is_map(claims) ->
+          claim = Map.get(claims, provider) || Map.get(claims, Atom.to_string(provider))
+          normalize_claim(claim)
+
+        _other ->
+          nil
+      end
+    end
+  end
+
+  defp normalize_claim(nil), do: nil
+  defp normalize_claim(claim) when is_atom(claim), do: Atom.to_string(claim)
+  defp normalize_claim(claim) when is_binary(claim), do: claim
+  defp normalize_claim(_claim), do: nil
+
+  # Sole direct read of the `:blank, :identity` key. It is public so the boot
+  # validation in `Blank.Application` can share the same read without touching
+  # the key itself. Reading at call time (never caching) is what makes a
+  # post-boot config change visible on the next call, per CODING_STANDARDS.md
+  # rule 11.
+  @doc false
+  @spec identity_config() :: term()
+  def identity_config, do: Application.get_env(:blank, :identity, [])
 
   @doc """
   Returns the configured Ecto repo from `config :blank, :repo`.
