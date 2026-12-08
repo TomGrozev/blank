@@ -74,6 +74,10 @@ defmodule Blank.Router do
 
   A router that uses `blank_admin/3` must also use this macro.
 
+  The macro also mounts `/no_access`, the page a signed-in user without an admin
+  role sees when no `:non_admin_home` is configured. It does not require an
+  admin role, so a non-admin can reach it.
+
   ## Options
 
   These options are generally not required and only needed for some advanced
@@ -111,6 +115,16 @@ defmodule Blank.Router do
 
         {session_name, session_opts} =
           Blank.Router.__auth_options__(unquote(opts), unquote(__CALLER__.module))
+
+        scope path, alias: false, as: false do
+          pipe_through [:blank_browser]
+
+          live_session :blank_no_access,
+            root_layout: {Blank.LayoutView, :root},
+            layout: {Blank.LayoutView, :basic} do
+            live("/no_access", Blank.Pages.NoAccessLive, :no_access)
+          end
+        end
 
         scope path, alias: false, as: false do
           pipe_through [:blank_browser, :redirect_if_user_is_authenticated]
@@ -183,6 +197,13 @@ defmodule Blank.Router do
   The options supplied in the do block define each admin page, see
   `admin_page/2`.
 
+  Every route in this scope, including the built-in pages and the export routes,
+  is gated on an admin role. The roles come from
+  `config :blank, :authorization, admin_roles: [...]` and default to
+  `[:system_admin]`. A signed-in user without an admin role is redirected to
+  `config :blank, :non_admin_home` with an error flash, or to the no-access page
+  when that config is unset.
+
   ## Options
 
   These options are generally not required and only needed for some advanced
@@ -236,7 +257,7 @@ defmodule Blank.Router do
         end
 
         scope path, alias: false, as: false do
-          pipe_through [:blank_browser, :require_authenticated_user]
+          pipe_through [:blank_browser, :require_authenticated_user, :require_admin]
 
           live_session session_name, session_opts do
             live("/", Blank.Pages.HomeLive, :home)
@@ -339,6 +360,7 @@ defmodule Blank.Router do
       Enum.concat(List.wrap(options[:on_mount]), [
         Blank.Nav,
         {Blank.Plugs.Auth, :ensure_authenticated},
+        {Blank.Plugs.Auth, :ensure_admin},
         Blank.Audit.Context,
         {Blank.Authorization, :authorize}
       ])

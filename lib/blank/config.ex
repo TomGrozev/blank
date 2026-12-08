@@ -102,6 +102,28 @@ defmodule Blank.Config do
   end
 
   @doc """
+  Returns the roles that may authenticate into the admin panel.
+
+  Reads from `config :blank, :authorization, admin_roles: [...]` at call time.
+  Defaults to `[:system_admin]`.
+  """
+  @spec admin_roles() :: [atom()]
+  def admin_roles do
+    Keyword.get(authorization_config(), :admin_roles, [:system_admin])
+  end
+
+  @doc """
+  Returns the path a signed-in non-admin lands on, or `nil` when unset.
+
+  Reads from `config :blank, non_admin_home: "/path"` at call time. When unset,
+  a non-admin sees the no-access page.
+  """
+  @spec non_admin_home() :: String.t() | nil
+  def non_admin_home do
+    Application.get_env(:blank, :non_admin_home)
+  end
+
+  @doc """
   Returns the configured Ecto repo from `config :blank, :repo`.
 
   Reads at call time, so a config change made after boot is visible on the next

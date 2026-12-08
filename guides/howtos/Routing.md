@@ -19,6 +19,7 @@ The macros produce these routes (paths shown with the prefixes `/auth`, `/admin`
 | `blank_auth` | `/auth/log_in` (GET and POST) | Sign-in page and session creation |
 | `blank_auth` | `/auth/:provider`, `/auth/:provider/callback` | Ueberauth request and callback |
 | `blank_auth` | `/auth/log_out` (DELETE) | Sign-out |
+| `blank_auth` | `/auth/no_access` (GET) | No-access page shown to non-admins when `non_admin_home` is unset |
 | `blank_admin` | `/admin` | Dashboard (home page) |
 | `blank_admin` | `/admin/profile`, `/admin/settings`, `/admin/audit`, `/admin/admins` | Built-in pages: profile, settings, audit viewer, user management |
 | `blank_admin` | `/admin/download`, `/admin/qrcode` | Export file downloads |
@@ -68,7 +69,7 @@ Each product route maps to a `live_action` on your `ProductsLive` module: `:inde
 | `/:provider/callback` | `Blank.Controllers.UeberauthCallbackController` | OAuth callback |
 | `/log_out` (DELETE) | `Blank.Controllers.SessionController` | Session destruction |
 
-A signed-out user who opens a page under `blank_admin` is redirected to the login page at this prefix.
+A signed-out user who opens a page under `blank_admin` is redirected to the login page at this prefix. The prefix also holds `/no_access`, the page a signed-in non-admin sees when `non_admin_home` is unset (see [Where non-admins land](#where-non-admins-land)).
 
 `blank_admin` requires `blank_auth`. A router that mounts `blank_admin` without `blank_auth` fails to compile, and the error names the missing macro. The check runs at the end of module compilation, so the two macros can appear in either order.
 
@@ -159,6 +160,24 @@ end
 A common use case is loading the current user from the session — see [Integration with Phoenix auth](#integration-with-phoenix-auth) below.
 
 `blank_admin` validates its options against a NimbleOptions schema at compile time, so an unknown or malformed option fails compilation with `Blank.Errors.InvalidConfigError` naming the router module.
+
+## The admin gate
+
+Every route in a `blank_admin` scope sits behind a role gate. The roles that may enter come from `config :blank, :authorization, admin_roles:`, a list of atoms that defaults to `[:system_admin]`. A plug and an `on_mount` hook enforce the gate, so it covers the built-in pages and the `/download` and `/qrcode` export routes as well as your own admin pages. A signed-in user whose roles contain none of these is refused entry; they do not see a 403 page.
+
+A user who passes the role gate still needs the fine-grained `can?/3` policy check inside the panel. The gate decides who may open the panel, and `can?/3` decides what they may do there.
+
+After sign-in, an admin goes to the saved return path, or to the admin panel when there is none. A non-admin always goes to `non_admin_home`, or to the no-access page when it is unset.
+
+### Where non-admins land
+
+`config :blank, non_admin_home: "/path"` sets where a user without an admin role goes after sign-in and when the gate refuses them. The refusal carries the flash `You do not have access to the admin panel.`
+
+```elixir
+config :blank, non_admin_home: "/welcome"
+```
+
+When `non_admin_home` is unset, a non-admin sees a no-access page at `<blank_auth prefix>/no_access`, for example `/auth/no_access` when the sign-in routes are mounted at `/auth`. A user who holds an admin role and a non-admin role such as `:member` follows the admin rule and enters the panel.
 
 ## Multiple `blank_admin` blocks
 
@@ -295,7 +314,7 @@ Under the hood, Blank's router macros do two things:
    - `Blank.Audit.Context`, which collects request metadata for audit logs.
    - `{Blank.Authorization, :authorize}`, which enforces the authorization policy.
 
-`blank_auth` creates the unauthenticated scope (`pipe_through [:blank_browser, :redirect_if_user_is_authenticated]`), so a signed-in user who opens the sign-in page is bounced to the dashboard.
+`blank_auth` creates the unauthenticated scope (`pipe_through [:blank_browser, :redirect_if_user_is_authenticated]`), so a signed-in user who opens the sign-in page goes to the path the admin gate sends them to: the saved return path or the admin panel for an admin, `non_admin_home` or the no-access page for a non-admin.
 
 ## Integration with Phoenix auth
 

@@ -11,6 +11,7 @@ Blank uses several config namespaces. This page is the complete reference for ev
 | `:use_local_timezone` | `boolean()` | `false` | Display timestamps in the browser's timezone instead of UTC. |
 | `:additional_exporters` | `[module()]` | `[]` | Custom exporter modules to appear in the export dropdown. Each must implement the `Blank.Exporter` behaviour. |
 | `:force_ecto_schema` | `boolean()` | `false` | Force Ecto schema even if `ArangoXEcto` is available. Compile-time only. |
+| `:non_admin_home` | `String.t() \| nil` | `nil` | Path where a user without an admin role lands after sign-in and when the admin gate refuses them. When unset, they see a no-access page at `<blank_auth prefix>/no_access`. |
 
 Blank defines the `Blank.Accounts.User` schema and ships the migration for the
 `blank_users` table, so the host database has one identity table. There is no
@@ -33,6 +34,7 @@ their own namespaces below.
 | `:roles` | `[atom()]` | `[]` | Custom role vocabulary. The built-in roles `:system_admin` and `:member` are always included. Must be a list of atoms. |
 | `:policy_module` | `module()` | `Blank.Authorization.DefaultPolicy` | Your authorization policy module. Must implement a `policy/3` callback. |
 | `:role_mapper` | `module() \| {module(), keyword()}` | `nil` | Maps IdP claims to roles on login. Plain module is shorthand for `{module, []}`. |
+| `:admin_roles` | `[atom()]` | `[:system_admin]` | Roles that may open the `blank_admin` scope. A signed-in user without one of them is redirected to `:non_admin_home` with a flash, or to the no-access page when `:non_admin_home` is unset. The `can?/3` policy check still governs actions inside the panel. |
 
 ## Ueberauth config (`config :ueberauth, Ueberauth, ...`)
 
@@ -60,7 +62,8 @@ config :blank,
   endpoint: MyAppWeb.Endpoint,
   repo: MyApp.Repo,
   use_local_timezone: true,
-  additional_exporters: [MyApp.Exporters.PDFExporter]
+  additional_exporters: [MyApp.Exporters.PDFExporter],
+  non_admin_home: "/welcome"
 
 config :blank, :auth,
   local_login: :dev_only,
@@ -70,6 +73,7 @@ config :blank, :auth,
 
 config :blank, :authorization,
   roles: [:payment_manager, :content_editor],
+  admin_roles: [:system_admin, :ops_admin],
   policy_module: MyApp.Policy,
   role_mapper: {Blank.Authorization.RoleMappers.GitHub,
                 [team_slug_to_role: %{"payments-team" => :payment_manager}]}

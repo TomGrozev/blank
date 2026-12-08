@@ -1,6 +1,8 @@
 defmodule Blank.AuthFlowTest do
   use Blank.ConnCase
 
+  import Phoenix.LiveViewTest
+
   alias Blank.Accounts
   alias Blank.Accounts.UserToken
   alias Blank.Application, as: BlankApp
@@ -14,7 +16,7 @@ defmodule Blank.AuthFlowTest do
   @valid_password "Str0ng!Passw0rd"
 
   setup %{conn: conn} do
-    user = user_fixture(%{email: @valid_email, password: @valid_password, roles: []})
+    user = user_fixture(%{email: @valid_email, password: @valid_password})
     %{conn: conn, user: user}
   end
 
@@ -298,6 +300,112 @@ defmodule Blank.AuthFlowTest do
     end
   end
 
+  # ── sign-in landing by role ──
+
+  describe "log_in/3" do
+    test "with non_admin_home configured, a member lands there", %{conn: conn} do
+      user = user_fixture(%{roles: [:member]})
+
+      with_non_admin_home("/test/searchable_select", fn ->
+        conn =
+          post(conn, "/auth/log_in", %{
+            "user" => %{"email" => user.email, "password" => @valid_password}
+          })
+
+        assert redirected_to(conn) == "/test/searchable_select"
+      end)
+    end
+
+    test "with non_admin_home unset, a member lands on the no-access page", %{conn: conn} do
+      user = user_fixture(%{roles: [:member]})
+
+      conn =
+        post(conn, "/auth/log_in", %{
+          "user" => %{"email" => user.email, "password" => @valid_password}
+        })
+
+      assert redirected_to(conn) == "/auth/no_access"
+    end
+
+    test "a member ignores the saved return path", %{conn: conn} do
+      user = user_fixture(%{roles: [:member]})
+
+      conn = get(conn, "/admin/settings")
+      assert get_session(conn, :user_return_to) == "/admin/settings"
+
+      conn =
+        post(conn, "/auth/log_in", %{
+          "user" => %{"email" => user.email, "password" => @valid_password}
+        })
+
+      assert redirected_to(conn) == "/auth/no_access"
+    end
+
+    test "a user with an admin role and staff roles lands on the admin panel", %{conn: conn} do
+      user = user_fixture(%{roles: [:member, :system_admin]})
+
+      conn =
+        post(conn, "/auth/log_in", %{
+          "user" => %{"email" => user.email, "password" => @valid_password}
+        })
+
+      assert redirected_to(conn) == "/admin"
+    end
+
+    test "with admin_roles [:member], a plain member lands on the admin panel", %{conn: conn} do
+      user = user_fixture(%{roles: [:member]})
+
+      with_authorization([admin_roles: [:member]], fn ->
+        conn =
+          post(conn, "/auth/log_in", %{
+            "user" => %{"email" => user.email, "password" => @valid_password}
+          })
+
+        assert redirected_to(conn) == "/admin"
+      end)
+    end
+  end
+
+  # ── admin gate ──
+
+  describe "require_admin/2 and on_mount/4" do
+    test "a member opening a LiveView admin route is redirected to the no-access page", %{
+      conn: conn
+    } do
+      user = user_fixture(%{roles: [:member]})
+      conn = log_in_user(conn, user)
+
+      for path <- ["/admin", "/admin/profile", "/admin/settings", "/admin/audit"] do
+        assert {:error, {:redirect, %{to: "/auth/no_access"}}} = live(conn, path)
+      end
+    end
+
+    test "a member opening an HTTP admin route gets the gate flash", %{conn: conn} do
+      user = user_fixture(%{roles: [:member]})
+      conn = log_in_user(conn, user)
+
+      for path <- ["/admin/download", "/admin/qrcode"] do
+        conn = get(conn, path)
+
+        assert redirected_to(conn) == "/auth/no_access"
+
+        assert get_flash(conn)["error"] ==
+                 "You do not have access to the admin panel."
+      end
+    end
+
+    test "with non_admin_home configured, the gate redirects there", %{conn: conn} do
+      user = user_fixture(%{roles: [:member]})
+      conn = log_in_user(conn, user)
+
+      with_non_admin_home("/test/searchable_select", fn ->
+        conn = get(conn, "/admin/settings")
+
+        assert redirected_to(conn) == "/test/searchable_select"
+      end)
+    end
+  end
+
   # ── Auth.log_out/1 ──
 
   describe "Auth.log_out/1" do
@@ -335,7 +443,7 @@ defmodule Blank.AuthFlowTest do
 
       assert %{status: 302} = conn
       location = get_resp_header(conn, "location") |> List.first()
-      assert location == "/admin"
+      assert location == "/auth/no_access"
 
       # Verify user was created with correct attributes
       user = Accounts.get_user_by_provider_and_uid(:google, "uid_new_1")
@@ -401,7 +509,7 @@ defmodule Blank.AuthFlowTest do
 
       assert %{status: 302} = conn
       location = get_resp_header(conn, "location") |> List.first()
-      assert location == "/admin"
+      assert location == "/auth/no_access"
 
       # Verify user was refreshed
       user = Accounts.get_user_by_provider_and_uid(:google, "uid_existing_1")
@@ -757,4 +865,25 @@ defmodule Blank.AuthFlowTest do
       assert absolute_lifetime == 60 * 86_400
     end
   end
+
+  defp with_non_admin_home(path, fun), do: with_config(:non_admin_home, path, fun)
+
+  defp with_authorization(keyword, fun) do
+    original = Application.get_env(:blank, :authorization, [])
+    with_config(:authorization, Keyword.merge(original, keyword), fun)
+  end
+
+  defp with_config(key, value, fun) do
+    original = Application.get_env(:blank, key)
+    Application.put_env(:blank, key, value)
+
+    try do
+      fun.()
+    after
+      restore_config(key, original)
+    end
+  end
+
+  defp restore_config(key, nil), do: Application.delete_env(:blank, key)
+  defp restore_config(key, value), do: Application.put_env(:blank, key, value)
 end
