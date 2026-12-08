@@ -1,5 +1,6 @@
 defmodule Blank.ApplicationTest do
-  use ExUnit.Case, async: true
+  # Not async: mutates the global :blank application config
+  use ExUnit.Case, async: false
 
   alias Blank.Application, as: BlankApp
   alias Blank.Errors.InvalidConfigError
@@ -119,6 +120,84 @@ defmodule Blank.ApplicationTest do
       assert %MapSet{} = roles
       assert MapSet.member?(roles, :system_admin)
       assert MapSet.member?(roles, :member)
+    end
+  end
+
+  # ── validate_identity_config!/0 (via start/2) ──
+
+  describe "validate_identity_config!/0" do
+    test "with an invalid external_id_claim returns InvalidConfigError with caller :identity" do
+      original_identity = Application.get_env(:blank, :identity)
+
+      on_exit(fn ->
+        case original_identity do
+          nil -> Application.delete_env(:blank, :identity)
+          value -> Application.put_env(:blank, :identity, value)
+        end
+      end)
+
+      Application.put_env(:blank, :identity, external_id_claim: %{google: 42})
+
+      err =
+        assert_raise InvalidConfigError, fn ->
+          BlankApp.start(:normal, [])
+        end
+
+      assert err.caller == :identity
+      assert err.module == Blank.Ueberauth
+      assert err.key == :external_id_claim
+      assert err.value == %{google: 42}
+      assert err.source == :app_env
+      assert err.usage =~ "external_id_claim"
+      assert Exception.message(err) =~ "The `:identity` config key is invalid."
+    end
+
+    test "with a valid external_id_claim does not raise" do
+      original_identity = Application.get_env(:blank, :identity)
+
+      on_exit(fn ->
+        case original_identity do
+          nil -> Application.delete_env(:blank, :identity)
+          value -> Application.put_env(:blank, :identity, value)
+        end
+      end)
+
+      Application.put_env(:blank, :identity,
+        external_id_claim: %{"google" => "external_id", github: :external_id}
+      )
+
+      refute_raises_invalid_config(fn -> BlankApp.start(:normal, []) end)
+    end
+
+    test "with no external_id_claim does not raise" do
+      original_identity = Application.get_env(:blank, :identity)
+
+      on_exit(fn ->
+        case original_identity do
+          nil -> Application.delete_env(:blank, :identity)
+          value -> Application.put_env(:blank, :identity, value)
+        end
+      end)
+
+      Application.put_env(:blank, :identity, [])
+
+      refute_raises_invalid_config(fn -> BlankApp.start(:normal, []) end)
+    end
+  end
+
+  defp refute_raises_invalid_config(fun) do
+    # The app is already running during the suite, so Supervisor.start_link
+    # reports the duplicate children as a start error. Trapping exits turns
+    # that into a return value; only the config validation is under test.
+    previous = Process.flag(:trap_exit, true)
+
+    try do
+      fun.()
+    rescue
+      err in InvalidConfigError ->
+        flunk("unexpected config error: #{Exception.message(err)}")
+    after
+      Process.flag(:trap_exit, previous)
     end
   end
 end

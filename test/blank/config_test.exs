@@ -35,6 +35,15 @@ defmodule Blank.ConfigTest do
       end
     end)
 
+    original_identity = Application.get_env(:blank, :identity)
+
+    on_exit(fn ->
+      case original_identity do
+        nil -> Application.delete_env(:blank, :identity)
+        value -> Application.put_env(:blank, :identity, value)
+      end
+    end)
+
     :ok
   end
 
@@ -173,6 +182,38 @@ defmodule Blank.ConfigTest do
       )
 
       assert Config.role_mapper_config() == {Blank.Authorization.RoleMappers.GitHub, []}
+    end
+  end
+
+  describe "external_id_claim/1" do
+    test "returns the claim for an atom provider key and a string claim value" do
+      Application.put_env(:blank, :identity, external_id_claim: %{google: "external_id"})
+
+      assert Config.external_id_claim(:google) == "external_id"
+    end
+
+    test "returns the claim for a string provider key" do
+      Application.put_env(:blank, :identity, external_id_claim: %{"google" => "external_id"})
+
+      assert Config.external_id_claim(:google) == "external_id"
+    end
+
+    test "returns an atom claim as a string" do
+      Application.put_env(:blank, :identity, external_id_claim: %{google: :external_id})
+
+      assert Config.external_id_claim(:google) == "external_id"
+    end
+
+    test "returns nil when the provider is not configured" do
+      Application.put_env(:blank, :identity, external_id_claim: %{github: "external_id"})
+
+      assert Config.external_id_claim(:google) == nil
+    end
+
+    test "returns nil when no identity config is set" do
+      Application.delete_env(:blank, :identity)
+
+      assert Config.external_id_claim(:google) == nil
     end
   end
 

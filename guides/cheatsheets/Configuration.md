@@ -34,6 +34,20 @@ their own namespaces below.
 | `:policy_module` | `module()` | `Blank.Authorization.DefaultPolicy` | Your authorization policy module. Must implement a `policy/3` callback. |
 | `:role_mapper` | `module() \| {module(), keyword()}` | `nil` | Maps IdP claims to roles on login. Plain module is shorthand for `{module, []}`. |
 
+## Identity config (`config :blank, :identity, ...`)
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `:external_id_claim` | `map()` | `%{}` | Maps a ueberauth provider to the IdP claim that holds the user's external ID, for example `%{github: "login"}`. Keys are provider atoms (string keys are accepted), values are claim names as strings (atoms are accepted). Blank reads the claim on every IdP sign-in and stores the value on the user. |
+
+```elixir
+config :blank, :identity,
+  external_id_claim: %{
+    github: "login",
+    oidcc: "employee_number"
+  }
+```
+
 ## Ueberauth config (`config :ueberauth, Ueberauth, ...`)
 
 | Key | Type | Default | Description |
@@ -68,6 +82,9 @@ config :blank, :auth,
   idle_timeout: {2, :hours},
   absolute_lifetime: {30, :days}
 
+config :blank, :identity,
+  external_id_claim: %{github: "login"}
+
 config :blank, :authorization,
   roles: [:payment_manager, :content_editor],
   policy_module: MyApp.Policy,
@@ -87,4 +104,5 @@ Blank validates config at application start. Invalid config raises at boot:
 | `:endpoint` or `:repo` not set | Compile-time error via `fetch_env!` |
 | `:roles` is not a list of atoms | Boot-time `Blank.Errors.InvalidConfigError` |
 | `:local_login` is `:disabled` with no ueberauth providers | Boot-time `Blank.Errors.InvalidConfigError` |
+| `:external_id_claim` is not a map of atom or string keys to atom or string values | Boot-time `Blank.Errors.InvalidConfigError` (`caller: :identity`) |
 | Invalid role returned from a role mapper | Login failure (runtime, not boot failure) |

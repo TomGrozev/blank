@@ -114,12 +114,14 @@ Every identity that logs into Blank — whether through email/password or throug
 | `hashed_password` | Bcrypt hash | `nil` |
 | `provider` | `nil` | strategy atom as string (`"github"`, `"google"`) |
 | `external_uid` | `nil` | IdP-side unique identifier |
+| `external_id` | optional, set by an admin | read from the configured claim |
 | `roles` | array of atoms | array of atoms |
 
-The table has two unique indexes to enforce identity constraints:
+The table has three unique indexes to enforce identity constraints:
 
 1. **`(provider, external_uid)`** — prevents duplicate IdP identities for the same provider.
 2. **`email` filtered to `provider IS NULL`** — ensures local emails are unique, but the same email address can appear from multiple IdP rows.
+3. **`external_id` filtered to non-null values** — prevents two users from holding the same external ID.
 
 Email and name are mutable display fields refreshed on every IdP login. They are never identity keys — the composite `(provider, external_uid)` is the external identity key, and the surrogate `id` is the foreign key target for audit logs.
 
@@ -133,6 +135,26 @@ Local passwords must satisfy Blank's password policy, enforced by the registrati
 - At least one digit or punctuation character (`!?@#$%^&*_0-9`)
 
 Passwords are hashed with Bcrypt before storage. The `hashed_password` column is never exposed through the admin UI.
+
+## External IDs
+
+Each user carries a nullable `external_id` string. It holds the business key your organisation already uses for the person, such as an employee number, and stays separate from the `external_uid` identity key.
+
+The value comes from the IdP. `config :blank, :identity, external_id_claim: %{provider => claim}` names the claim that holds it for each provider:
+
+```elixir
+config :blank, :identity,
+  external_id_claim: %{
+    github: "login",
+    oidcc: "employee_number"
+  }
+```
+
+Blank reads the configured claim from the provider's raw info at every IdP sign-in, including the `claims` and `userinfo` maps that `ueberauth_oidcc` exposes, and overwrites the stored value. When the claim is absent, `external_id` is set to nil and the sign-in still succeeds. Set the value through the config for IdP users: a manual edit to an IdP user's value does not survive the next sign-in.
+
+An admin sets or clears the value for a user on the Users edit page at `/admin/admins/:id/edit`, under "External ID". The change goes through `Blank.Accounts.update_external_id/3` and is logged as the `accounts.external_id_updated` audit event.
+
+Two users cannot hold the same `external_id`: a unique index covers the non-null values. The column ships in the `4_blank_add_user_external_id.exs` migration for both the SQL and Arango flavours, which `mix blank.install` copies. Hosts created before this change must run `mix ecto.migrate` (or the Arango equivalent).
 
 ## Login Page
 

@@ -47,4 +47,50 @@ defmodule Blank.Ueberauth do
   end
 
   def provider_display_name(_), do: "Unknown"
+
+  @doc """
+  Returns the configured external ID claim value for a ueberauth auth, or `nil`.
+
+  Reads the claim named by `config :blank, :identity, external_id_claim: %{provider => claim}`
+  from the raw info. It looks in a `claims` map first, then a `userinfo` map,
+  then the raw info map itself, using string keys. This covers
+  `%UeberauthOidcc.RawInfo{}` and plain provider maps. An integer value is
+  returned as a string; any other non-binary value is `nil`.
+
+  Returns `nil` when no claim is configured for the provider or the auth has no
+  raw info.
+
+  ## Configuration
+
+      # config :blank, :identity, external_id_claim: %{google: "external_id"}
+      external_id(auth) #=> "EXT-100"
+  """
+  @spec external_id(Ueberauth.Auth.t()) :: String.t() | nil
+  def external_id(%Ueberauth.Auth{provider: provider, extra: %{raw_info: raw_info}}) do
+    with claim when is_binary(claim) <- Blank.Config.external_id_claim(provider),
+         value when not is_nil(value) <- claim_value(raw_info, claim) do
+      external_id_value(value)
+    end
+  end
+
+  def external_id(_), do: nil
+
+  defp claim_value(raw_info, claim) when is_map(raw_info) do
+    [map_get(raw_info, :claims), map_get(raw_info, :userinfo), raw_info]
+    |> Enum.find_value(fn source ->
+      if is_map(source), do: Map.get(source, claim)
+    end)
+  end
+
+  defp claim_value(_raw_info, _claim), do: nil
+
+  # Raw info from `%UeberauthOidcc.RawInfo{}` has atom keys. A plain provider
+  # map has string keys, so both shapes are read.
+  defp map_get(map, key) do
+    Map.get(map, key) || Map.get(map, Atom.to_string(key))
+  end
+
+  defp external_id_value(value) when is_binary(value), do: value
+  defp external_id_value(value) when is_integer(value), do: Integer.to_string(value)
+  defp external_id_value(_value), do: nil
 end

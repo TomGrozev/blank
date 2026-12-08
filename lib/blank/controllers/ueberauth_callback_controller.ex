@@ -84,33 +84,37 @@ defmodule Blank.Controllers.UeberauthCallbackController do
   end
 
   defp do_handle_success(conn, auth, mapper_roles, audit_context) do
-    provider = auth.provider
-    uid = auth.uid
-    email = auth.info.email
-    name = auth.info.name
+    identity = %{
+      provider: auth.provider,
+      uid: auth.uid,
+      email: auth.info.email,
+      name: auth.info.name,
+      external_id: Blank.Ueberauth.external_id(auth)
+    }
 
-    case Accounts.get_user_by_provider_and_uid(provider, uid) do
+    case Accounts.get_user_by_provider_and_uid(identity.provider, identity.uid) do
       nil ->
-        handle_new_user(conn, email, name, provider, uid, mapper_roles, audit_context)
+        handle_new_user(conn, identity, mapper_roles, audit_context)
 
       %Accounts.User{} = existing_user ->
-        handle_existing_user(conn, existing_user, email, name, mapper_roles, audit_context)
+        handle_existing_user(conn, existing_user, identity, mapper_roles, audit_context)
     end
   end
 
-  defp handle_new_user(conn, email, name, provider, uid, mapper_roles, audit_context) do
+  defp handle_new_user(conn, identity, mapper_roles, audit_context) do
     initial_roles = mapper_roles || [:member]
 
     case Accounts.create_ueberauth_user(%{
-           email: email,
-           name: name,
-           provider: to_string(provider),
-           external_uid: uid,
+           email: identity.email,
+           name: identity.name,
+           provider: to_string(identity.provider),
+           external_uid: identity.uid,
+           external_id: identity.external_id,
            roles: initial_roles
          }) do
       {:ok, user} ->
         Blank.Audit.log!(audit_context, "accounts.user_created", %{
-          email: email,
+          email: identity.email,
           roles: user.roles
         })
 
@@ -126,8 +130,12 @@ defmodule Blank.Controllers.UeberauthCallbackController do
     end
   end
 
-  defp handle_existing_user(conn, existing_user, email, name, mapper_roles, audit_context) do
-    case Accounts.refresh_ueberauth_user(existing_user, %{email: email, name: name}) do
+  defp handle_existing_user(conn, existing_user, identity, mapper_roles, audit_context) do
+    case Accounts.refresh_ueberauth_user(existing_user, %{
+           email: identity.email,
+           name: identity.name,
+           external_id: identity.external_id
+         }) do
       {:ok, user} ->
         handle_refreshed_user(conn, user, mapper_roles, audit_context)
 

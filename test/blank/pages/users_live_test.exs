@@ -32,6 +32,68 @@ defmodule Blank.Pages.UsersLiveTest do
     assert html =~ "member"
   end
 
+  test "with a stored value, the edit page shows the External ID field", %{conn: conn} do
+    target_user = user_fixture(%{roles: [:member], external_id: "EXT-100"})
+
+    {:ok, _view, html} = live(conn, "/admin/admins/#{target_user.id}/edit")
+
+    assert html =~ "External ID"
+    assert html =~ ~s(name="external_id")
+    assert html =~ ~s(value="EXT-100")
+  end
+
+  test "with a submitted external_id, sets the value", %{conn: conn} do
+    target_user = user_fixture(%{roles: [:member]})
+
+    {:ok, view, _html} = live(conn, "/admin/admins/#{target_user.id}/edit")
+
+    view
+    |> form("form[phx-submit=\"save-external-id\"]", %{"external_id" => "EXT-100"})
+    |> render_submit()
+
+    assert_flash_info(view, "External ID updated successfully")
+    assert TestApp.Repo.reload!(target_user).external_id == "EXT-100"
+  end
+
+  test "with an empty submitted value, clears the stored value", %{conn: conn} do
+    target_user = user_fixture(%{roles: [:member], external_id: "EXT-100"})
+
+    {:ok, view, _html} = live(conn, "/admin/admins/#{target_user.id}/edit")
+
+    view
+    |> form("form[phx-submit=\"save-external-id\"]", %{"external_id" => ""})
+    |> render_submit()
+
+    assert_flash_info(view, "External ID updated successfully")
+    assert TestApp.Repo.reload!(target_user).external_id == nil
+  end
+
+  test "with a submitted value another user holds, returns an error flash", %{conn: conn} do
+    _other_user = user_fixture(%{external_id: "EXT-100"})
+    target_user = user_fixture(%{roles: [:member], external_id: "EXT-200"})
+
+    {:ok, view, _html} = live(conn, "/admin/admins/#{target_user.id}/edit")
+
+    view
+    |> form("form[phx-submit=\"save-external-id\"]", %{"external_id" => "EXT-100"})
+    |> render_submit()
+
+    assert_flash_info(view, "Failed to update external ID: ")
+    assert TestApp.Repo.reload!(target_user).external_id == "EXT-200"
+  end
+
+  test "with a non-system_admin, cannot invoke the save-external-id mutation", %{conn: conn} do
+    target_user = user_fixture(%{roles: [:member], external_id: "EXT-100"})
+    non_admin_user = user_fixture(%{roles: [:member]})
+
+    conn = log_in_user(conn, non_admin_user)
+
+    assert {:error, {:redirect, %{to: _to, flash: _flash}}} =
+             live(conn, "/admin/admins/#{target_user.id}/edit")
+
+    assert TestApp.Repo.reload!(target_user).external_id == "EXT-100"
+  end
+
   test "non-system_admin is denied access to edit page", %{conn: conn} do
     target_user = user_fixture(%{roles: [:member]})
     non_admin_user = user_fixture(%{roles: [:member]})
