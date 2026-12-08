@@ -32,6 +32,15 @@ defmodule Blank.Fixtures do
     |> TestApp.Repo.update!()
   end
 
+  # The session key must match what Blank.Plugs.Auth reads as :user_token in
+  # fetch_current_user/2 and on_mount(:ensure_authenticated, ...) during mount.
+  @doc false
+  def log_in_user(conn, user \\ nil) do
+    user = user || user_fixture()
+    token = Accounts.generate_user_session_token(user)
+    Plug.Test.init_test_session(conn, %{user_token: token})
+  end
+
   # Creates a history row through the production changeset so the fixture
   # exercises the same validation as `Blank.Accounts.change_status/4`.
   @doc false

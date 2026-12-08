@@ -6,27 +6,16 @@ defmodule TestAppWeb.Admin.PostLiveTest do
   (auth, nav, audit) run exactly as they would in production.
   """
 
-  use ExUnit.Case, async: false
+  # async: false because the test starts the shared TestAppWeb.Endpoint.
+  use Blank.LiveViewCase, async: false
 
-  import Phoenix.ConnTest
-  import Phoenix.LiveViewTest
-  import TestAppWeb.LiveViewCase
-  import Blank.LiveViewCase, only: [with_browser_time_zone: 1]
-
-  alias Ecto.Adapters.SQL.Sandbox
   alias TestApp.Blog.Post
   alias TestApp.Repo
   alias TestAppWeb.Endpoint
 
-  @endpoint Endpoint
-
   # ── setup ──────────────────────────────────────────────────────────
 
-  setup do
-    # Set up Ecto sandbox
-    pid = Sandbox.start_owner!(Repo, shared: false)
-    on_exit(fn -> Sandbox.stop_owner(pid) end)
-
+  setup %{conn: conn} do
     # Ensure endpoint is started for persistent_term / static lookup
     try do
       start_supervised!(Endpoint)
@@ -34,18 +23,9 @@ defmodule TestAppWeb.Admin.PostLiveTest do
       _ -> :ok
     end
 
-    # Register a user and build a logged-in conn
-    user =
-      Blank.Fixtures.user_fixture(%{
-        email: "user@example.com",
-        password: "Str0ng!Passw0rd",
-        roles: [:system_admin]
-      })
+    user = user_fixture(%{email: "user@example.com"})
 
-    conn = Phoenix.ConnTest.build_conn()
-    conn = log_in_user(conn, user)
-
-    {:ok, conn: conn, user: user}
+    {:ok, conn: log_in_user(conn, user), user: user}
   end
 
   # ── helpers ────────────────────────────────────────────────────────

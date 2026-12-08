@@ -24,12 +24,6 @@ defmodule Blank.LiveViewCase do
     {:ok, conn: Phoenix.ConnTest.build_conn()}
   end
 
-  def log_in_user(conn, user \\ nil) do
-    user = user || Blank.Fixtures.user_fixture()
-    token = Blank.Accounts.generate_user_session_token(user)
-    Plug.Test.init_test_session(conn, %{user_token: token})
-  end
-
   @doc """
   Prepares a conn to mount with the given browser time zone.
 
