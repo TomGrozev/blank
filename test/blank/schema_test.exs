@@ -442,6 +442,18 @@ defmodule Blank.SchemaTest do
       assert :email in filterable
     end
 
+    test "with the Blank user schema, filterable includes :status" do
+      assert :status in Flop.Schema.flop_schema!(Blank.Accounts.User).filterable
+    end
+
+    test "with the Blank user status field, returns a select filter and not searchable" do
+      field = Blank.Schema.get_field(struct(Blank.Accounts.User), :status)
+
+      assert field.filter[:type] == "select"
+      assert field.filter[:op] == :==
+      assert field.searchable == false
+    end
+
     test "flop_schema!/1 sortable returns configured sortable fields" do
       sortable = Flop.Schema.flop_schema!(User).sortable
       assert is_list(sortable)

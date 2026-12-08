@@ -4,6 +4,9 @@
 
 ### Changed
 
+- The Users page shows each user's status, filters by status, and offers Deactivate (with a required reason, ending open sessions) and Reactivate ([#67](https://github.com/TomGrozev/blank/issues/67)).
+- Fields accept a new `:filter` option that adds the field to the advanced list filter and passes its keyword list to the filter input, so `type: "select"` with `options: [...]` renders a choice list ([#67](https://github.com/TomGrozev/blank/issues/67)).
+- A custom index render can fill the new `:dialogs` and `:row_actions` slots on `Blank.AdminPage.admin_index/1`: dialogs render after the table, and row actions add one action cell per row ([#67](https://github.com/TomGrozev/blank/issues/67)).
 - The commit hook now runs only `mix precommit.fast` (`format --check-formatted`, `compile --warnings-as-errors`, `credo --strict`); the full `mix precommit`, with the test suite and the audits, moved to the push hook. Commits no longer wait on the ~100s test run, and CI still runs every step.
 - Users now carry a `status` (`:pending`, `:active`, `:rejected` or `:deactivated`) and a change history in the new `blank_user_status_changes` table, and sign-in refuses anyone who is not `:active`: a pending user sees an awaiting-review page at the `blank_auth` status route, a rejected or deactivated user sees the reason for the refusal. `Blank.Accounts.change_status/4` is the only write path; it writes the user, a history row and an `accounts.status_changed` audit event in one transaction, and ends all of the user's sessions when they leave `:active`. Rows from before the migration read as `:active` ([#66](https://github.com/TomGrozev/blank/issues/66)).
 - `blank_auth` and `blank_admin` now validate their options against a NimbleOptions schema at compile time, so an unknown or malformed option raises `Blank.Errors.InvalidConfigError` naming the router module ([#62](https://github.com/TomGrozev/blank/issues/62)).

@@ -47,6 +47,28 @@ Each stat entry accepts:
 | `:display` | `atom()` | `Blank.Stats.Value` | Stats module implementing `Blank.Stats`. |
 | `:formatter` | `(module(), number() -> String.t()) \| nil` | `&Blank.Stats.named_value/2` | Value formatter function. |
 
+## Index slots
+
+A page that defines its own `render/1` for the index wraps `<AdminPage.admin_index {assigns}>` and can fill two slots:
+
+| Slot | Receives | Placement |
+|---|---|---|
+| `:dialogs` | no arguments | Rendered after the table. Put modals here so they overlay the whole page. |
+| `:row_actions` | `{stream_id, item}` | An extra action cell on each row, after Show and Delete. |
+
+```elixir
+<AdminPage.admin_index {assigns}>
+  <:dialogs>
+    <.modal :if={@status_user} id="deactivate-modal" show on_cancel={JS.push("close-status")}>
+      Deactivate {@status_user.email}
+    </.modal>
+  </:dialogs>
+  <:row_actions :let={{_id, item}}>
+    <button :if={item.status == :active} phx-click="open-deactivate">Deactivate</button>
+  </:row_actions>
+</AdminPage.admin_index>
+```
+
 ## Other
 
 | Option | Type | Description |

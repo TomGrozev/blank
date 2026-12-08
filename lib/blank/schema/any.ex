@@ -184,23 +184,28 @@ defimpl Blank.Schema, for: Any do
   defp get_filterable_fields([]), do: {[], [], []}
 
   defp get_filterable_fields(fields) do
-    {searchable, sortable, join_opts} =
-      Enum.reduce(fields, {[], [], []}, fn {name, value}, {acc_search, acc_sort, j_opts} ->
-        searchable = Keyword.get(value, :searchable, false)
-        sortable = Keyword.get(value, :sortable, false)
+    {filterable, searchable, sortable, join_opts} =
+      Enum.reduce(
+        fields,
+        {[], [], [], []},
+        fn {name, value}, {acc_filterable, acc_search, acc_sort, j_opts} ->
+          searchable = Keyword.get(value, :searchable, false)
+          sortable = Keyword.get(value, :sortable, false)
+          filterable = searchable or Keyword.has_key?(value, :filter)
 
-        {search_name, j_opts} =
-          searchable_field_and_opts(
-            name,
-            searchable ||
-              sortable,
-            value,
-            j_opts
-          )
+          {search_name, j_opts} =
+            searchable_field_and_opts(
+              name,
+              sortable or filterable,
+              value,
+              j_opts
+            )
 
-        {maybe_add(acc_search, searchable, search_name),
-         maybe_add(acc_sort, sortable, search_name), j_opts}
-      end)
+          {maybe_add(acc_filterable, filterable, search_name),
+           maybe_add(acc_search, searchable, search_name),
+           maybe_add(acc_sort, sortable, search_name), j_opts}
+        end
+      )
 
     adapter_opts = [
       join_fields: join_opts,
@@ -209,7 +214,7 @@ defimpl Blank.Schema, for: Any do
       ]
     ]
 
-    {[:search | searchable], sortable, adapter_opts}
+    {[:search | filterable], sortable, adapter_opts}
   end
 
   # sobelow_skip ["DOS.StringToAtom"]
