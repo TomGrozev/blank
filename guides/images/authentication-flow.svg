@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 528" width="960" height="528" role="img" aria-labelledby="authentication-flow-title authentication-flow-desc">
+  <title id="authentication-flow-title">Blank sign-in flow</title>
+  <desc id="authentication-flow-desc">From the sign-in page a user either submits an email and password or signs in with an Ueberauth provider; failures return to the sign-in page and log accounts.login_failed, and successes go through Auth.log_in/3, which sends active users to the admin panel with a session token and everyone else to the status page.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+    .t { font-size: 15px; font-weight: 600; fill: #1A1A1A; }
+    .tm { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 15px; font-weight: 600; fill: #1A1A1A; }
+    .s { font-size: 12px; fill: #52525B; }
+    .sm { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 12px; fill: #52525B; }
+    .l { font-size: 12px; font-weight: 600; fill: #3F3F46; }
+    .lm { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 12px; fill: #3F3F46; }
+    .z { font-size: 13px; font-weight: 600; fill: #3F3F46; }
+    .f .t, .f .tm { fill: #FFFFFF; }
+    .f .s, .f .sm { fill: #D4D4D8; }
+    .n { fill: #FFFFFF; stroke: #A1A1AA; stroke-width: 1.5; }
+    .p { fill: #F4F4F5; stroke: #D4D4D8; stroke-width: 1; }
+    .x { fill: #F4F4F5; stroke: #71717A; stroke-width: 1.5; }
+    .d { fill: #FFFFFF; stroke: #1A1A1A; stroke-width: 1.5; }
+    .e { fill: #FFFFFF; stroke: #1A1A1A; stroke-width: 1.5; }
+    .k { fill: #000000; stroke: #000000; stroke-width: 1.5; }
+    .zone { fill: #FAFAFA; stroke: #E4E4E7; stroke-width: 1; }
+    .a { fill: none; stroke: #52525B; stroke-width: 1.5; }
+    .ak { fill: none; stroke: #000000; stroke-width: 2; }
+    .dash { stroke-dasharray: 6 4; }
+    .life { stroke: #D4D4D8; stroke-width: 1.5; stroke-dasharray: 4 4; }
+    .bar { fill: #E4E4E7; stroke: #A1A1AA; stroke-width: 1; }
+    .mask { fill: #FFFFFF; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#52525B"/>
+    </marker>
+    <marker id="arrow-k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#000000"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="959" height="527" rx="16" fill="#FFFFFF" stroke="#E4E4E7"/>
+  <path d="M380,52 H248 Q240,52 240,60 V111" class="a" marker-end="url(#arrow)"/>
+  <path d="M580,52 H712 Q720,52 720,60 V111" class="a" marker-end="url(#arrow)"/>
+  <path d="M240,176 V207" class="a" marker-end="url(#arrow)"/>
+  <path d="M720,176 V207" class="a" marker-end="url(#arrow)"/>
+  <path d="M350,252 H379" class="a" marker-end="url(#arrow)"/>
+  <path d="M610,252 H581" class="a" marker-end="url(#arrow)"/>
+  <path d="M240,296 V352 Q240,360 248,360 H379" class="a" marker-end="url(#arrow)"/>
+  <path d="M720,296 V352 Q720,360 712,360 H581" class="a" marker-end="url(#arrow)"/>
+  <path d="M440,392 V408 Q440,416 432,416 H248 Q240,416 240,424 V447" class="a" marker-end="url(#arrow)"/>
+  <path d="M520,392 V408 Q520,416 528,416 H712 Q720,416 720,424 V447" class="ak" marker-end="url(#arrow-k)"/>
+  <rect x="729" y="184" width="185.2" height="18" rx="4" class="mask"/>
+  <text x="734" y="197" class="lm">/auth/:provider/callback</text>
+  <rect x="353" y="229" width="24" height="18" rx="4" class="mask"/>
+  <text x="365" y="242" class="l" text-anchor="middle">no</text>
+  <rect x="583" y="229" width="24" height="18" rx="4" class="mask"/>
+  <text x="595" y="242" class="l" text-anchor="middle">no</text>
+  <rect x="243" y="319" width="31" height="18" rx="4" class="mask"/>
+  <text x="248" y="332" class="l">yes</text>
+  <rect x="686" y="319" width="31" height="18" rx="4" class="mask"/>
+  <text x="712" y="332" class="l" text-anchor="end">yes</text>
+  <rect x="300" y="407" width="80" height="18" rx="4" class="mask"/>
+  <text x="340" y="420" class="l" text-anchor="middle">not active</text>
+  <rect x="594" y="407" width="52" height="18" rx="4" class="mask"/>
+  <text x="620" y="420" class="l" text-anchor="middle">active</text>
+  <g>
+  <rect x="380" y="24" width="200" height="56" rx="28" class="e"/>
+  <text x="480" y="49" class="t" text-anchor="middle">Sign-in page</text>
+  <text x="480" y="67" class="sm" text-anchor="middle">/auth/log_in</text>
+  </g>
+  <g>
+  <rect x="140" y="112" width="200" height="64" rx="8" class="n"/>
+  <text x="240" y="141" class="t" text-anchor="middle">Email + password</text>
+  <text x="240" y="159" class="sm" text-anchor="middle">POST /auth/log_in</text>
+  </g>
+  <g>
+  <rect x="620" y="112" width="200" height="64" rx="8" class="x"/>
+  <text x="720" y="141" class="t" text-anchor="middle">Identity provider</text>
+  <text x="720" y="159" class="sm" text-anchor="middle">GET /auth/:provider</text>
+  </g>
+  <polygon points="240,208 350,252 240,296 130,252" class="d"/>
+  <text x="240" y="257" class="t" text-anchor="middle">Password correct?</text>
+  <polygon points="720,208 830,252 720,296 610,252" class="d"/>
+  <text x="720" y="250" class="t" text-anchor="middle">Callback OK?</text>
+  <text x="720" y="267" class="s" text-anchor="middle">roles valid</text>
+  <g>
+  <rect x="380" y="224" width="200" height="56" rx="8" class="n"/>
+  <text x="480" y="249" class="t" text-anchor="middle">Back to sign-in</text>
+  <text x="480" y="267" class="sm" text-anchor="middle">accounts.login_failed</text>
+  </g>
+  <g>
+  <rect x="380" y="328" width="200" height="64" rx="8" class="n"/>
+  <text x="480" y="357" class="tm" text-anchor="middle">Auth.log_in/3</text>
+  <text x="480" y="375" class="s" text-anchor="middle">checks account status</text>
+  </g>
+  <g>
+  <rect x="140" y="448" width="200" height="56" rx="28" class="e"/>
+  <text x="240" y="473" class="t" text-anchor="middle">Status page</text>
+  <text x="240" y="491" class="sm" text-anchor="middle">/auth/status</text>
+  </g>
+  <g class="f">
+  <rect x="620" y="448" width="200" height="56" rx="28" class="k"/>
+  <text x="720" y="473" class="t" text-anchor="middle">Admin panel</text>
+  <text x="720" y="491" class="s" text-anchor="middle">session token issued</text>
+  </g>
+</svg>

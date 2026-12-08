@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-labelledby="role-mapping-title role-mapping-desc">
+  <title id="role-mapping-title">Blank role mapping at sign-in</title>
+  <desc id="role-mapping-desc">Identity provider claims pass through the configured role mapper; an empty result becomes the default [:member] floor while a non-empty result is kept exactly, and the roles are then checked against the allowed set so sign-in either saves user.roles or fails and logs accounts.login_failed.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+    .t { font-size: 15px; font-weight: 600; fill: #1A1A1A; }
+    .tm { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 15px; font-weight: 600; fill: #1A1A1A; }
+    .s { font-size: 12px; fill: #52525B; }
+    .sm { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 12px; fill: #52525B; }
+    .l { font-size: 12px; font-weight: 600; fill: #3F3F46; }
+    .lm { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 12px; fill: #3F3F46; }
+    .z { font-size: 13px; font-weight: 600; fill: #3F3F46; }
+    .f .t, .f .tm { fill: #FFFFFF; }
+    .f .s, .f .sm { fill: #D4D4D8; }
+    .n { fill: #FFFFFF; stroke: #A1A1AA; stroke-width: 1.5; }
+    .p { fill: #F4F4F5; stroke: #D4D4D8; stroke-width: 1; }
+    .x { fill: #F4F4F5; stroke: #71717A; stroke-width: 1.5; }
+    .d { fill: #FFFFFF; stroke: #1A1A1A; stroke-width: 1.5; }
+    .e { fill: #FFFFFF; stroke: #1A1A1A; stroke-width: 1.5; }
+    .k { fill: #000000; stroke: #000000; stroke-width: 1.5; }
+    .zone { fill: #FAFAFA; stroke: #E4E4E7; stroke-width: 1; }
+    .a { fill: none; stroke: #52525B; stroke-width: 1.5; }
+    .ak { fill: none; stroke: #000000; stroke-width: 2; }
+    .dash { stroke-dasharray: 6 4; }
+    .life { stroke: #D4D4D8; stroke-width: 1.5; stroke-dasharray: 4 4; }
+    .bar { fill: #E4E4E7; stroke: #A1A1AA; stroke-width: 1; }
+    .mask { fill: #FFFFFF; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#52525B"/>
+    </marker>
+    <marker id="arrow-k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#000000"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="959" height="439" rx="16" fill="#FFFFFF" stroke="#E4E4E7"/>
+  <g transform="translate(36 0)">
+  <path d="M204,72 H235" class="a" marker-end="url(#arrow)"/>
+  <path d="M404,72 H435" class="ak" marker-end="url(#arrow-k)"/>
+  <path d="M636,72 H667" class="a" marker-end="url(#arrow)"/>
+  <path d="M536,116 V147" class="a" marker-end="url(#arrow)"/>
+  <path d="M768,104 V215" class="a" marker-end="url(#arrow)"/>
+  <path d="M616,180 H760 Q768,180 768,188" class="a"/>
+  <path d="M768,312 V351" class="a" marker-end="url(#arrow)"/>
+  <path d="M658,264 H264 Q256,264 256,272 V351" class="a" marker-end="url(#arrow)"/>
+  <rect x="640" y="49" width="24" height="18" rx="4" class="mask"/>
+  <text x="652" y="62" class="l" text-anchor="middle">no</text>
+  <rect x="539" y="124" width="31" height="18" rx="4" class="mask"/>
+  <text x="544" y="137" class="l">yes</text>
+  <rect x="771" y="324" width="31" height="18" rx="4" class="mask"/>
+  <text x="776" y="337" class="l">yes</text>
+  <rect x="548" y="241" width="24" height="18" rx="4" class="mask"/>
+  <text x="560" y="254" class="l" text-anchor="middle">no</text>
+  <g>
+  <rect x="12" y="40" width="192" height="64" rx="8" class="x"/>
+  <text x="108" y="69" class="t" text-anchor="middle">Identity provider</text>
+  <text x="108" y="87" class="s" text-anchor="middle">GitHub teams, OIDC groups</text>
+  </g>
+  <g class="f">
+  <rect x="236" y="40" width="168" height="64" rx="8" class="k"/>
+  <text x="320" y="69" class="tm" text-anchor="middle">map_claims/2</text>
+  <text x="320" y="87" class="s" text-anchor="middle">your role mapper</text>
+  </g>
+  <polygon points="536,28 636,72 536,116 436,72" class="d"/>
+  <text x="536" y="77" class="t" text-anchor="middle">Empty list?</text>
+  <g>
+  <rect x="668" y="40" width="200" height="64" rx="8" class="n"/>
+  <text x="768" y="69" class="t" text-anchor="middle">Keep the list</text>
+  <text x="768" y="87" class="s" text-anchor="middle">no implicit :member</text>
+  </g>
+  <g>
+  <rect x="456" y="148" width="160" height="64" rx="8" class="n"/>
+  <text x="536" y="177" class="tm" text-anchor="middle">[:member]</text>
+  <text x="536" y="195" class="s" text-anchor="middle">default floor</text>
+  </g>
+  <polygon points="768,216 878,264 768,312 658,264" class="d"/>
+  <text x="768" y="262" class="t" text-anchor="middle">Allowed roles?</text>
+  <text x="768" y="279" class="s" text-anchor="middle">built-in + configured</text>
+  <g>
+  <rect x="658" y="352" width="220" height="64" rx="32" class="e"/>
+  <text x="768" y="381" class="t" text-anchor="middle">Sign in</text>
+  <text x="768" y="399" class="s" text-anchor="middle">user.roles saved</text>
+  </g>
+  <g>
+  <rect x="136" y="352" width="240" height="64" rx="32" class="e"/>
+  <text x="256" y="381" class="t" text-anchor="middle">Sign-in fails</text>
+  <text x="256" y="399" class="sm" text-anchor="middle">accounts.login_failed</text>
+  </g>
+  </g>
+</svg>

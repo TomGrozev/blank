@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 516" width="960" height="516" role="img" aria-labelledby="architecture-overview-title architecture-overview-desc">
+  <title id="architecture-overview-title">Blank architecture overview</title>
+  <desc id="architecture-overview-desc">Three layers: your Phoenix app supplies the router macros, schemas that derive Blank.Schema, admin pages and a policy module; Blank provides the AdminPage views, fields, authorization, audit log, accounts, built-in pages, exports and stats; Phoenix LiveView, Ecto, Ueberauth and Flop sit underneath.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+    .t { font-size: 15px; font-weight: 600; fill: #1A1A1A; }
+    .tm { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 15px; font-weight: 600; fill: #1A1A1A; }
+    .s { font-size: 12px; fill: #52525B; }
+    .sm { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 12px; fill: #52525B; }
+    .l { font-size: 12px; font-weight: 600; fill: #3F3F46; }
+    .lm { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 12px; fill: #3F3F46; }
+    .z { font-size: 13px; font-weight: 600; fill: #3F3F46; }
+    .f .t, .f .tm { fill: #FFFFFF; }
+    .f .s, .f .sm { fill: #D4D4D8; }
+    .n { fill: #FFFFFF; stroke: #A1A1AA; stroke-width: 1.5; }
+    .p { fill: #F4F4F5; stroke: #D4D4D8; stroke-width: 1; }
+    .x { fill: #F4F4F5; stroke: #71717A; stroke-width: 1.5; }
+    .d { fill: #FFFFFF; stroke: #1A1A1A; stroke-width: 1.5; }
+    .e { fill: #FFFFFF; stroke: #1A1A1A; stroke-width: 1.5; }
+    .k { fill: #000000; stroke: #000000; stroke-width: 1.5; }
+    .zone { fill: #FAFAFA; stroke: #E4E4E7; stroke-width: 1; }
+    .a { fill: none; stroke: #52525B; stroke-width: 1.5; }
+    .ak { fill: none; stroke: #000000; stroke-width: 2; }
+    .dash { stroke-dasharray: 6 4; }
+    .life { stroke: #D4D4D8; stroke-width: 1.5; stroke-dasharray: 4 4; }
+    .bar { fill: #E4E4E7; stroke: #A1A1AA; stroke-width: 1; }
+    .mask { fill: #FFFFFF; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#52525B"/>
+    </marker>
+    <marker id="arrow-k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#000000"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="959" height="515" rx="16" fill="#FFFFFF" stroke="#E4E4E7"/>
+  <rect x="24" y="24" width="912" height="128" rx="12" class="zone"/>
+  <text x="44" y="52" class="z">Your Phoenix app</text>
+  <g>
+  <rect x="44.0" y="68" width="209.0" height="64" rx="8" class="n"/>
+  <text x="148.5" y="97" class="t" text-anchor="middle">Router</text>
+  <text x="148.5" y="115" class="sm" text-anchor="middle">blank_auth, blank_admin</text>
+  </g>
+  <g>
+  <rect x="265.0" y="68" width="209.0" height="64" rx="8" class="n"/>
+  <text x="369.5" y="97" class="t" text-anchor="middle">Ecto schemas</text>
+  <text x="369.5" y="115" class="sm" text-anchor="middle">@derive Blank.Schema</text>
+  </g>
+  <g>
+  <rect x="486.0" y="68" width="209.0" height="64" rx="8" class="n"/>
+  <text x="590.5" y="97" class="t" text-anchor="middle">Admin pages</text>
+  <text x="590.5" y="115" class="sm" text-anchor="middle">use Blank.AdminPage</text>
+  </g>
+  <g>
+  <rect x="707.0" y="68" width="209.0" height="64" rx="8" class="n"/>
+  <text x="811.5" y="97" class="t" text-anchor="middle">Policy module</text>
+  <text x="811.5" y="115" class="sm" text-anchor="middle">policy/3</text>
+  </g>
+  <rect x="24" y="164" width="912" height="204" rx="12" class="zone"/>
+  <text x="44" y="192" class="z">Blank</text>
+  <g class="f">
+  <rect x="44" y="208" width="200" height="140" rx="8" class="k"/>
+  <text x="144" y="262" class="t" text-anchor="middle">AdminPage</text>
+  <text x="144" y="284" class="s" text-anchor="middle">index, show, new, edit,</text>
+  <text x="144" y="302" class="s" text-anchor="middle">import and export views</text>
+  </g>
+  <g>
+  <rect x="256.0" y="208" width="212.0" height="64" rx="8" class="n"/>
+  <text x="362" y="237" class="t" text-anchor="middle">Schema + fields</text>
+  <text x="362" y="255" class="s" text-anchor="middle">list, show and form rendering</text>
+  </g>
+  <g>
+  <rect x="480.0" y="208" width="212.0" height="64" rx="8" class="n"/>
+  <text x="586" y="237" class="t" text-anchor="middle">Authorization</text>
+  <text x="586" y="255" class="s" text-anchor="middle">can?/3 and role mappers</text>
+  </g>
+  <g>
+  <rect x="704.0" y="208" width="212.0" height="64" rx="8" class="n"/>
+  <text x="810" y="237" class="t" text-anchor="middle">Audit log</text>
+  <text x="810" y="255" class="s" text-anchor="middle">log!/3, live feed over PubSub</text>
+  </g>
+  <g>
+  <rect x="256.0" y="284" width="212.0" height="64" rx="8" class="n"/>
+  <text x="362" y="313" class="t" text-anchor="middle">Accounts + sign-in</text>
+  <text x="362" y="331" class="s" text-anchor="middle">password and Ueberauth</text>
+  </g>
+  <g>
+  <rect x="480.0" y="284" width="212.0" height="64" rx="8" class="n"/>
+  <text x="586" y="313" class="t" text-anchor="middle">Built-in pages</text>
+  <text x="586" y="331" class="s" text-anchor="middle">dashboard, profile, settings</text>
+  </g>
+  <g>
+  <rect x="704.0" y="284" width="212.0" height="64" rx="8" class="n"/>
+  <text x="810" y="313" class="t" text-anchor="middle">Exports + stats</text>
+  <text x="810" y="331" class="s" text-anchor="middle">CSV, QR code, stat cards</text>
+  </g>
+  <rect x="24" y="380" width="912" height="112" rx="12" class="zone"/>
+  <text x="44" y="408" class="z">Built on</text>
+  <g>
+  <rect x="44.0" y="424" width="209.0" height="48" rx="8" class="p"/>
+  <text x="148.5" y="453" class="t" text-anchor="middle">Phoenix LiveView</text>
+  </g>
+  <g>
+  <rect x="265.0" y="424" width="209.0" height="48" rx="8" class="p"/>
+  <text x="369.5" y="453" class="t" text-anchor="middle">Ecto</text>
+  </g>
+  <g>
+  <rect x="486.0" y="424" width="209.0" height="48" rx="8" class="p"/>
+  <text x="590.5" y="453" class="t" text-anchor="middle">Ueberauth</text>
+  </g>
+  <g>
+  <rect x="707.0" y="424" width="209.0" height="48" rx="8" class="p"/>
+  <text x="811.5" y="453" class="t" text-anchor="middle">Flop</text>
+  </g>
+</svg>

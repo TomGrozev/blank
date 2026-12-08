@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 512" width="960" height="512" role="img" aria-labelledby="authorization-flow-title authorization-flow-desc">
+  <title id="authorization-flow-title">Blank authorization flow</title>
+  <desc id="authorization-flow-desc">Decision flow for an authenticated LiveView mount: pages without a resource type, such as the dashboard, profile, settings and audit pages, are allowed; admin pages map their live action to :list or :read and call can?/3, where a system_admin short-circuits to allow and everyone else is decided by the configured policy module, ending in allow or a flash and redirect to /admin.</desc>
+  <style>
+    text { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
+    .t { font-size: 15px; font-weight: 600; fill: #1A1A1A; }
+    .tm { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 15px; font-weight: 600; fill: #1A1A1A; }
+    .s { font-size: 12px; fill: #52525B; }
+    .sm { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 12px; fill: #52525B; }
+    .l { font-size: 12px; font-weight: 600; fill: #3F3F46; }
+    .lm { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace; font-size: 12px; fill: #3F3F46; }
+    .z { font-size: 13px; font-weight: 600; fill: #3F3F46; }
+    .f .t, .f .tm { fill: #FFFFFF; }
+    .f .s, .f .sm { fill: #D4D4D8; }
+    .n { fill: #FFFFFF; stroke: #A1A1AA; stroke-width: 1.5; }
+    .p { fill: #F4F4F5; stroke: #D4D4D8; stroke-width: 1; }
+    .x { fill: #F4F4F5; stroke: #71717A; stroke-width: 1.5; }
+    .d { fill: #FFFFFF; stroke: #1A1A1A; stroke-width: 1.5; }
+    .e { fill: #FFFFFF; stroke: #1A1A1A; stroke-width: 1.5; }
+    .k { fill: #000000; stroke: #000000; stroke-width: 1.5; }
+    .zone { fill: #FAFAFA; stroke: #E4E4E7; stroke-width: 1; }
+    .a { fill: none; stroke: #52525B; stroke-width: 1.5; }
+    .ak { fill: none; stroke: #000000; stroke-width: 2; }
+    .dash { stroke-dasharray: 6 4; }
+    .life { stroke: #D4D4D8; stroke-width: 1.5; stroke-dasharray: 4 4; }
+    .bar { fill: #E4E4E7; stroke: #A1A1AA; stroke-width: 1; }
+    .mask { fill: #FFFFFF; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#52525B"/>
+    </marker>
+    <marker id="arrow-k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#000000"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="959" height="511" rx="16" fill="#FFFFFF" stroke="#E4E4E7"/>
+  <g transform="translate(24 0)">
+  <path d="M184,72 H209" class="a" marker-end="url(#arrow)"/>
+  <path d="M434,72 H469" class="a" marker-end="url(#arrow)"/>
+  <path d="M650,72 H689" class="ak" marker-end="url(#arrow-k)"/>
+  <path d="M780,104 V163" class="ak" marker-end="url(#arrow-k)"/>
+  <path d="M322,116 V311" class="a" marker-end="url(#arrow)"/>
+  <path d="M670,216 H428 Q420,216 420,224 V311" class="a" marker-end="url(#arrow)"/>
+  <path d="M780,268 V295" class="a" marker-end="url(#arrow)"/>
+  <path d="M670,348 H481" class="a" marker-end="url(#arrow)"/>
+  <path d="M780,400 V431" class="a" marker-end="url(#arrow)"/>
+  <rect x="436.5" y="49" width="31" height="18" rx="4" class="mask"/>
+  <text x="452" y="62" class="l" text-anchor="middle">yes</text>
+  <rect x="293" y="137" width="24" height="18" rx="4" class="mask"/>
+  <text x="312" y="150" class="l" text-anchor="end">no</text>
+  <rect x="62" y="157" width="255" height="18" rx="4" class="mask"/>
+  <text x="312" y="170" class="s" text-anchor="end">dashboard, profile, settings, audit</text>
+  <rect x="544.5" y="193" width="31" height="18" rx="4" class="mask"/>
+  <text x="560" y="206" class="l" text-anchor="middle">yes</text>
+  <rect x="783" y="273" width="24" height="18" rx="4" class="mask"/>
+  <text x="788" y="286" class="l">no</text>
+  <rect x="571.5" y="325" width="31" height="18" rx="4" class="mask"/>
+  <text x="587" y="338" class="l" text-anchor="middle">yes</text>
+  <rect x="783" y="407" width="24" height="18" rx="4" class="mask"/>
+  <text x="788" y="420" class="l">no</text>
+  <g>
+  <rect x="24" y="40" width="160" height="64" rx="32" class="e"/>
+  <text x="104" y="69" class="t" text-anchor="middle">LiveView mount</text>
+  <text x="104" y="87" class="s" text-anchor="middle">signed-in user</text>
+  </g>
+  <polygon points="322,28 434,72 322,116 210,72" class="d"/>
+  <text x="322" y="70" class="t" text-anchor="middle">Resource type?</text>
+  <text x="322" y="87" class="s" text-anchor="middle">set by admin pages</text>
+  <g>
+  <rect x="470" y="40" width="180" height="64" rx="8" class="n"/>
+  <text x="560" y="69" class="t" text-anchor="middle">Map live_action</text>
+  <text x="560" y="87" class="sm" text-anchor="middle">:list or :read</text>
+  </g>
+  <g class="f">
+  <rect x="690" y="40" width="180" height="64" rx="8" class="k"/>
+  <text x="780" y="69" class="tm" text-anchor="middle">can?/3</text>
+  <text x="780" y="87" class="sm" text-anchor="middle">user, action, scope</text>
+  </g>
+  <polygon points="780,164 890,216 780,268 670,216" class="d"/>
+  <text x="780" y="214" class="t" text-anchor="middle">system_admin?</text>
+  <text x="780" y="231" class="s" text-anchor="middle">break-glass role</text>
+  <polygon points="780,296 890,348 780,400 670,348" class="d"/>
+  <text x="780" y="346" class="t" text-anchor="middle">policy/3 true?</text>
+  <text x="780" y="363" class="s" text-anchor="middle">your policy module</text>
+  <g class="f">
+  <rect x="240" y="312" width="240" height="72" rx="36" class="k"/>
+  <text x="360" y="345" class="t" text-anchor="middle">Allow</text>
+  <text x="360" y="363" class="s" text-anchor="middle">page mounts</text>
+  </g>
+  <g>
+  <rect x="680" y="432" width="200" height="56" rx="28" class="e"/>
+  <text x="780" y="457" class="t" text-anchor="middle">Deny</text>
+  <text x="780" y="475" class="s" text-anchor="middle">flash, redirect to /admin</text>
+  </g>
+  </g>
+</svg>
