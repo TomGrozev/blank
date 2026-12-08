@@ -41,4 +41,4 @@ alternatives live in `docs/adr/`.
 
 ## Checks
 
-21. Let the precommit coverage step enforce the floor: `mix test --cover` runs ExCoveralls, which fails when total line coverage is under `coverage_options.minimum_coverage` in `coveralls.json`. Write the floor only there; never restate the number in `mix.exs` or a guide. (`coveralls.json:3`, `mix.exs:52`)
+21. Let the precommit coverage step enforce the floor: `mix test --cover` runs ExCoveralls, which fails when total line coverage is under `coverage_options.minimum_coverage` in `coveralls.json`. Write the floor only there; never restate the number in `mix.exs` or a guide. (`coveralls.json:3`, `mix.exs:59`)

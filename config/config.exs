@@ -9,9 +9,10 @@ if Mix.env() != :prod do
     auto_install: true,
     verbose: true,
     hooks: [
+      # Commits run the fast gate; pushes run the full one, including the ~100s suite.
       pre_commit: [
         tasks: [
-          {:cmd, "mix precommit"}
+          {:cmd, "mix precommit.fast"}
         ]
       ],
       pre_push: [

@@ -42,10 +42,14 @@ Also update `mix.exs` `extras` list when adding new guide files.
 
 ## Checks
 
-Run `mix precommit` before every commit. The `.git/hooks/pre-commit` hook runs the same
-command, so keep hooks enabled and never pass `--no-verify`.
+Two tiers, split by frequency:
 
-`mix precommit` runs, in order: `format --check-formatted`, `compile --warnings-as-errors`,
-`credo --strict`, `doctor --summary`, `sobelow`,
-`xref graph --format cycles --fail-above 0`, `hex.audit`, `deps.audit`,
-`cmd env MIX_ENV=test mix test --cover` (line-coverage floor set in `coveralls.json`).
+- `mix precommit.fast` is the commit gate, run by `.git/hooks/pre-commit`. It runs
+  `format --check-formatted`, `compile --warnings-as-errors`, `credo --strict` (~6s).
+- `mix precommit` is the full gate, run by `.git/hooks/pre-push`; CI runs the same steps. It
+  runs the fast three plus `doctor --summary`, `sobelow`,
+  `xref graph --format cycles --fail-above 0`, `hex.audit`, `deps.audit`, and
+  `cmd env MIX_ENV=test mix test --cover` (line-coverage floor set in `coveralls.json`).
+
+Run `mix precommit.fast` before every commit; pushes run the full gate for you. Keep hooks
+enabled and never pass `--no-verify`.

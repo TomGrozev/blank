@@ -34,7 +34,9 @@ defmodule Blank.MixProject do
     ]
   end
 
-  # The repo-owned gate: the pre-commit hook, CI and agents all run `mix precommit`.
+  # The repo-owned gates, split by how often they run: the pre-commit hook runs
+  # `precommit.fast`, while the pre-push hook runs the full `precommit` and CI runs the same
+  # steps (the suite alone takes ~100s).
   # `sobelow` keeps CI's form: the three low-confidence findings are triaged (commit 459f9f7).
   # Field adapters depend on `Blank.Field`, `Blank.Field.Options` and the `Blank.Schema`
   # protocol, never back through `Blank.Context` or `Blank.Fields` (ADR-0007).
@@ -42,10 +44,13 @@ defmodule Blank.MixProject do
   # (dev), and `mix test` refuses to run in dev.
   defp aliases do
     [
-      precommit: [
+      "precommit.fast": [
         "format --check-formatted",
         "compile --warnings-as-errors",
-        "credo --strict",
+        "credo --strict"
+      ],
+      precommit: [
+        "precommit.fast",
         "doctor --summary",
         "sobelow",
         "xref graph --format cycles --fail-above 0",
