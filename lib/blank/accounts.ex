@@ -3,8 +3,9 @@ defmodule Blank.Accounts do
 
   import Ecto.Query, warn: false
 
-  alias Blank.Accounts.{User, UserToken}
+  alias Blank.Accounts.{User, UserStatusChange, UserToken}
   alias Blank.Audit
+  alias Blank.Types.UserStatus
 
   @doc """
   Get all users
@@ -41,6 +42,12 @@ defmodule Blank.Accounts do
   """
   @spec get_user!(integer()) :: User.t()
   def get_user!(id), do: Blank.Config.repo().get!(User, id)
+
+  @doc """
+  Gets a single user, or `nil` when it does not exist.
+  """
+  @spec get_user(term()) :: User.t() | nil
+  def get_user(id), do: Blank.Config.repo().get(User, id)
 
   ## User Registration
 
@@ -210,5 +217,111 @@ defmodule Blank.Accounts do
       {:ok, %{user: user}} -> {:ok, user}
       {:error, :user, changeset, _} -> {:error, changeset}
     end
+  end
+
+  ## Status
+
+  @doc """
+  Changes a user's status and records the change.
+
+  This is the only write path for a user's status. It allows these changes and
+  rejects all others:
+
+    * `:pending` to `:active` (approve) or `:rejected` (reject);
+    * `:active` to `:deactivated` (deactivate);
+    * `:deactivated` or `:rejected` to `:active` (reactivate) or `:pending` (reopen).
+
+  The user row, the history row and the audit event are written in one
+  transaction. When the user leaves `:active`, every session of the user is
+  ended afterwards: Blank broadcasts `"disconnect"` on each of their live socket
+  ids and deletes all their session tokens.
+  """
+  @spec change_status(User.t(), UserStatus.t(), Blank.Audit.AuditLog.t(), String.t() | nil) ::
+          {:ok, User.t()} | {:error, Ecto.Changeset.t() | :invalid_transition}
+  def change_status(%User{} = user, new_status, audit_context, reason) do
+    case allowed_transition?(user.status, new_status) do
+      true -> write_status_change(user, new_status, audit_context, reason)
+      false -> {:error, :invalid_transition}
+    end
+  end
+
+  defp allowed_transition?(:pending, status) when status in [:active, :rejected], do: true
+  defp allowed_transition?(:active, :deactivated), do: true
+  defp allowed_transition?(:deactivated, status) when status in [:active, :pending], do: true
+  defp allowed_transition?(:rejected, status) when status in [:active, :pending], do: true
+  defp allowed_transition?(_current, _new), do: false
+
+  defp write_status_change(user, new_status, audit_context, reason) do
+    from_status = user.status
+
+    user_changeset = Ecto.Changeset.cast(user, %{status: new_status}, [:status])
+
+    status_change_changeset =
+      UserStatusChange.changeset(%UserStatusChange{}, %{
+        user_id: user.id,
+        from_status: from_status,
+        to_status: new_status,
+        reason: reason,
+        actor_id: actor_id(audit_context)
+      })
+
+    Ecto.Multi.new()
+    |> Ecto.Multi.update(:user, user_changeset)
+    |> Ecto.Multi.insert(:status_change, status_change_changeset)
+    |> Audit.multi(audit_context, "accounts.status_changed", %{
+      user_id: user.id,
+      from_status: from_status,
+      to_status: new_status,
+      reason: reason
+    })
+    |> Blank.Config.repo().transaction()
+    |> normalize_status_result(user)
+  end
+
+  defp normalize_status_result({:ok, %{user: updated_user}}, user) do
+    maybe_end_sessions(user, updated_user.status)
+    {:ok, updated_user}
+  end
+
+  defp normalize_status_result({:error, :user, changeset, _changes}, _user),
+    do: {:error, changeset}
+
+  defp normalize_status_result({:error, :status_change, changeset, _changes}, _user),
+    do: {:error, changeset}
+
+  defp maybe_end_sessions(%User{status: :active} = user, new_status) do
+    if UserStatus.refused?(new_status), do: end_sessions(user), else: :ok
+  end
+
+  defp maybe_end_sessions(_user, _new_status), do: :ok
+
+  defp end_sessions(user) do
+    endpoint = Application.fetch_env!(:blank, :endpoint)
+    query = UserToken.by_user_and_contexts_query(user, :all)
+    tokens = Blank.Config.repo().all(query)
+
+    Enum.each(tokens, fn token ->
+      endpoint.broadcast("users_sessions:" <> Base.url_encode64(token.token), "disconnect", %{})
+    end)
+
+    Blank.Config.repo().delete_all(query)
+    :ok
+  end
+
+  defp actor_id(%{user: %{id: id}}), do: id
+  defp actor_id(_audit_context), do: nil
+
+  @doc """
+  Returns the newest status change for the user, or `nil` when none exists.
+  """
+  @spec latest_status_change(User.t()) :: UserStatusChange.t() | nil
+  def latest_status_change(%User{} = user) do
+    Blank.Config.repo().one(
+      from(change in UserStatusChange,
+        where: change.user_id == ^user.id,
+        order_by: [desc: :inserted_at, desc: :id],
+        limit: 1
+      )
+    )
   end
 end

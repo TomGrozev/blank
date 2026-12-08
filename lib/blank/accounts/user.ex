@@ -34,6 +34,7 @@ defmodule Blank.Accounts.User do
           provider: String.t() | nil,
           external_uid: String.t() | nil,
           roles: [atom()],
+          status: Blank.Types.UserStatus.t(),
           inserted_at: DateTime.t(),
           updated_at: DateTime.t()
         }
@@ -47,6 +48,8 @@ defmodule Blank.Accounts.User do
     field(:provider, :string)
     field(:external_uid, :string)
     field(:roles, {:array, Blank.Types.Role}, default: [])
+
+    field(:status, Blank.Types.UserStatus, default: :active)
 
     timestamps(type: :utc_datetime)
   end

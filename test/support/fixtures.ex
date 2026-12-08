@@ -2,13 +2,14 @@ defmodule Blank.Fixtures do
   @moduledoc false
 
   alias Blank.Accounts
-  alias Blank.Accounts.{User, UserToken}
+  alias Blank.Accounts.{User, UserStatusChange, UserToken}
 
   # Creates a Blank user through the registration path, so the password is
-  # hashed exactly as it is in production. Accepts `:name` and `:roles` in
-  # addition to the registration attributes, with `:roles` defaulting to
-  # `[:system_admin]`; `registration_changeset/2` casts neither field, so they
-  # are applied with a plain change and written by the repo.
+  # hashed exactly as it is in production. Accepts `:name`, `:roles` and
+  # `:status` in addition to the registration attributes, with `:roles`
+  # defaulting to `[:system_admin]`; `registration_changeset/2` casts none of
+  # those fields, so they are applied with a plain change and written by the
+  # repo.
   @doc false
   def user_fixture(attrs \\ %{}) do
     defaults = %{
@@ -19,12 +20,32 @@ defmodule Blank.Fixtures do
     attrs = Map.merge(defaults, Map.new(attrs))
     {name, attrs} = Map.pop(attrs, :name)
     {roles, attrs} = Map.pop(attrs, :roles, [:system_admin])
+    {status, attrs} = Map.pop(attrs, :status)
+
+    changes = %{roles: roles, name: name}
+    changes = if is_nil(status), do: changes, else: Map.put(changes, :status, status)
 
     {:ok, user} = Accounts.register_user(attrs)
 
     user
-    |> Ecto.Changeset.change(%{roles: roles, name: name})
+    |> Ecto.Changeset.change(changes)
     |> TestApp.Repo.update!()
+  end
+
+  # Creates a history row through the production changeset so the fixture
+  # exercises the same validation as `Blank.Accounts.change_status/4`.
+  @doc false
+  def status_change_fixture(%User{} = user, attrs \\ %{}) do
+    defaults = %{
+      user_id: user.id,
+      from_status: :active,
+      to_status: :deactivated,
+      reason: "left the company"
+    }
+
+    %UserStatusChange{}
+    |> UserStatusChange.changeset(Map.merge(defaults, Map.new(attrs)))
+    |> TestApp.Repo.insert!()
   end
 
   # Extra attributes are applied to the built struct, so a test can set

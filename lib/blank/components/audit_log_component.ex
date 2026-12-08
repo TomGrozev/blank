@@ -99,13 +99,17 @@ defmodule Blank.Components.AuditLogComponent do
 
   defp format_ip(ip) when is_binary(ip), do: ip
 
+  defp param(log, key, default \\ nil) do
+    Map.get(log.params, to_string(key), Map.get(log.params, key, default))
+  end
+
   @doc false
   @spec audit_text(AuditLog.t(), String.t(), map(), String.t() | nil) :: String.t()
   def audit_text(log, prefix, schema_links, type \\ nil)
 
   def audit_text(%{action: "accounts.login"} = log, prefix, schema_links, _type) do
-    login_type = Map.get(log.params, "type", Map.get(log.params, :type, "local"))
-    provider = Map.get(log.params, "provider", Map.get(log.params, :provider))
+    login_type = param(log, :type, "local")
+    provider = param(log, :provider)
 
     text =
       if login_type == "ueberauth" and provider do
@@ -118,9 +122,9 @@ defmodule Blank.Components.AuditLogComponent do
   end
 
   def audit_text(%{action: "accounts.login_failed"} = log, prefix, schema_links, _type) do
-    email = Map.get(log.params, "email", Map.get(log.params, :email, "unknown"))
-    reason = Map.get(log.params, "reason", Map.get(log.params, :reason, "unknown"))
-    provider = Map.get(log.params, "provider", Map.get(log.params, :provider))
+    email = param(log, :email, "unknown")
+    reason = param(log, :reason, "unknown")
+    provider = param(log, :provider)
     {username, _type, _path} = identity(log, prefix, schema_links)
 
     reason_text =
@@ -144,6 +148,23 @@ defmodule Blank.Components.AuditLogComponent do
 
   def audit_text(%{action: "accounts.user_created"} = log, prefix, schema_links, _type) do
     identified_text("created a user", log, prefix, schema_links)
+  end
+
+  def audit_text(%{action: "accounts.status_changed"} = log, prefix, schema_links, _type) do
+    from = param(log, :from_status)
+    to = param(log, :to_status)
+    reason = param(log, :reason)
+
+    text =
+      if is_nil(from) do
+        "changed a user's status to #{to}"
+      else
+        "changed a user's status from #{from} to #{to}"
+      end
+
+    text = if is_nil(reason), do: text, else: "#{text} (reason: #{reason})"
+
+    identified_text(text, log, prefix, schema_links)
   end
 
   def audit_text(
@@ -293,6 +314,7 @@ defmodule Blank.Components.AuditLogComponent do
   def audit_icon(%{action: "accounts.login_failed"}), do: "hero-x-circle"
   def audit_icon(%{action: "accounts.logout"}), do: "hero-arrow-left-start-on-rectangle"
   def audit_icon(%{action: "accounts.user_created"}), do: "hero-user-plus"
+  def audit_icon(%{action: "accounts.status_changed"}), do: "hero-arrow-path"
   def audit_icon(%{action: "*.create"}), do: "hero-plus"
   def audit_icon(%{action: "*.create_multiple"}), do: "hero-plus"
   def audit_icon(%{action: "*.update"}), do: "hero-pencil"
@@ -310,6 +332,7 @@ defmodule Blank.Components.AuditLogComponent do
 
   @doc false
   @spec audit_colour(AuditLog.t()) :: String.t()
+  def audit_colour(%{action: "accounts.status_changed"}), do: "bg-amber-400"
   def audit_colour(%{action: "accounts." <> _}), do: "bg-emerald-400"
   def audit_colour(%{action: "*.create"}), do: "bg-blue-400"
   def audit_colour(%{action: "*.create_multiple"}), do: "bg-blue-400"

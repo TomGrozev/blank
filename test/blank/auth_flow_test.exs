@@ -245,6 +245,39 @@ defmodule Blank.AuthFlowTest do
       assert location == "/admin"
     end
 
+    test "with a pending user, redirects to the status page without a session token" do
+      user = user_fixture(%{status: :pending})
+
+      conn =
+        post(build_conn(), "/auth/log_in", %{
+          "user" => %{"email" => user.email, "password" => @valid_password}
+        })
+
+      assert redirected_to(conn) == "/auth/status"
+      assert get_flash(conn) == %{}
+      refute get_session(conn, :user_token)
+      assert get_session(conn, :blank_status_user_id) == user.id
+    end
+
+    test "with a deactivated user, redirects to the status page without a session token" do
+      user = user_fixture(%{status: :deactivated})
+
+      conn =
+        post(build_conn(), "/auth/log_in", %{
+          "user" => %{
+            "email" => user.email,
+            "password" => @valid_password,
+            "remember_me" => "true"
+          }
+        })
+
+      assert redirected_to(conn) == "/auth/status"
+      assert get_flash(conn) == %{}
+      refute get_session(conn, :user_token)
+      assert get_session(conn, :blank_status_user_id) == user.id
+      refute conn.resp_cookies["_blank_user_remember_me"]
+    end
+
     test "with remember_me cookie", %{conn: conn, user: _user} do
       conn =
         conn
