@@ -119,6 +119,131 @@ defmodule Blank.Pages.UsersLiveTest do
     refute :system_admin in updated_user.roles
   end
 
+  test "with the index page, each user's status is shown", %{conn: conn} do
+    active_user = user_fixture(%{status: :active, roles: [:member]})
+    deactivated_user = user_fixture(%{status: :deactivated, roles: [:member]})
+
+    {:ok, view, _html} = live(conn, "/admin/admins")
+    html = render_async(view)
+
+    assert html =~ active_user.email
+    assert html =~ deactivated_user.email
+    assert html =~ "deactivated"
+  end
+
+  test "clicking Deactivate with a reason deactivates the user, records the reason and ends their sessions",
+       %{conn: conn} do
+    target_user = user_fixture(%{status: :active, roles: [:member]})
+    user_token_fixture(target_user)
+
+    {:ok, view, _html} = live(conn, "/admin/admins")
+    render_async(view)
+
+    view
+    |> element("#deactivate-user-#{target_user.id}")
+    |> render_click()
+
+    assert has_element?(view, "#deactivate-modal")
+
+    view
+    |> form("form[phx-submit=\"deactivate\"]", %{"reason" => "left the company"})
+    |> render_submit()
+
+    updated_user = TestApp.Repo.reload!(target_user)
+    assert updated_user.status == :deactivated
+    assert Blank.Accounts.latest_status_change(target_user).reason == "left the company"
+
+    assert TestApp.Repo.all(
+             from(t in Blank.Accounts.UserToken, where: t.user_id == ^target_user.id)
+           ) == []
+  end
+
+  test "clicking Deactivate without a reason leaves the user active", %{conn: conn} do
+    target_user = user_fixture(%{status: :active, roles: [:member]})
+
+    {:ok, view, _html} = live(conn, "/admin/admins")
+    render_async(view)
+
+    view
+    |> element("#deactivate-user-#{target_user.id}")
+    |> render_click()
+
+    view
+    |> form("form[phx-submit=\"deactivate\"]", %{"reason" => "   "})
+    |> render_submit()
+
+    assert TestApp.Repo.reload!(target_user).status == :active
+
+    assert TestApp.Repo.all(
+             from(c in Blank.Accounts.UserStatusChange, where: c.user_id == ^target_user.id)
+           ) == []
+
+    assert has_element?(view, "#deactivate-modal")
+    assert render(view) =~ "A reason is required to deactivate a user."
+  end
+
+  test "clicking Reactivate makes a deactivated user active", %{conn: conn} do
+    target_user = user_fixture(%{status: :deactivated, roles: [:member]})
+    status_change_fixture(target_user, %{reason: "left the company"})
+
+    {:ok, view, _html} = live(conn, "/admin/admins")
+    render_async(view)
+
+    view
+    |> element("#reactivate-user-#{target_user.id}")
+    |> render_click()
+
+    assert TestApp.Repo.reload!(target_user).status == :active
+  end
+
+  test "with the status filter set, only users with that status are shown", %{conn: conn} do
+    active_user =
+      user_fixture(%{status: :active, roles: [:member], email: "active-filter@example.com"})
+
+    deactivated_user =
+      user_fixture(%{
+        status: :deactivated,
+        roles: [:member],
+        email: "deactivated-filter@example.com"
+      })
+
+    {:ok, view, _html} = live(conn, "/admin/admins")
+    render_async(view)
+
+    render_click(view, "toggle-search")
+
+    assert has_element?(view, "#user-table-filter select[name='filters[1][value]']")
+
+    render_change(view, "update-filter", %{
+      "filters" => %{"0" => %{"field" => "status", "op" => "==", "value" => "deactivated"}}
+    })
+
+    html = render_async(view)
+
+    assert html =~ deactivated_user.email
+    refute html =~ active_user.email
+  end
+
+  test "with a simple search, a filter-only field is not searched", %{conn: conn} do
+    user =
+      user_fixture(%{
+        status: :deactivated,
+        roles: [:member],
+        email: "search-target@example.com"
+      })
+
+    {:ok, view, _html} = live(conn, "/admin/admins")
+    render_async(view)
+
+    render_change(view, "update-filter", %{
+      "filters" => %{"0" => %{"field" => "search", "op" => "ilike", "value" => "deactivated"}}
+    })
+
+    html = render_async(view)
+
+    refute html =~ user.email
+  end
+
   defp assert_flash_info(view, expected_message) do
     html = render(view)
     assert html =~ expected_message

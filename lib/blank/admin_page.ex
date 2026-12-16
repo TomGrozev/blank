@@ -581,6 +581,13 @@ defmodule Blank.AdminPage do
   attr :schema, :atom, required: true
   attr :repo, :atom, required: true
   attr :time_zone, :string, required: true
+
+  slot :dialogs,
+    doc: "Rendered after the table. Put modals here so they overlay the whole page."
+
+  slot :row_actions,
+    doc: "An extra action cell on each row, after Show and Delete. Receives `{stream_id, item}`."
+
   def admin_index(assigns)
 
   @doc false
@@ -1095,14 +1102,18 @@ defmodule Blank.AdminPage do
 
   defp advanced_search(schema, fields) do
     fields
-    |> Stream.filter(fn {_, def} -> def.searchable end)
+    |> Stream.filter(fn {_, def} -> def.searchable or not is_nil(def.filter) end)
     |> Enum.map(fn
-      {_name, %{filter_key: key, label: label}} ->
-        {key, [label: label, op: FlopOptions.operator(schema, key)]}
+      {_name, %{filter_key: key, label: label} = def} ->
+        {key, filter_options(schema, key, label, def)}
 
-      {name, %{label: label}} ->
-        {name, [label: label, op: FlopOptions.operator(schema, name)]}
+      {name, %{label: label} = def} ->
+        {name, filter_options(schema, name, label, def)}
     end)
+  end
+
+  defp filter_options(schema, key, label, def) do
+    Keyword.merge([label: label, op: FlopOptions.operator(schema, key)], def.filter || [])
   end
 
   defp save_item(socket, :edit, params) do

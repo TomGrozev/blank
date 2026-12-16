@@ -428,7 +428,7 @@ defmodule Blank.Components do
           field={i.field}
           label={i.label}
           placeholder={i.label}
-          type="search"
+          type={i.type || "search"}
           phx-debounce={120}
           {i.rest}
         />

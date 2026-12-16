@@ -2,11 +2,12 @@ defmodule Blank.Pages.UsersLive do
   @moduledoc false
   alias Blank.Accounts.User
   alias Blank.Scope
+  alias Blank.Types.UserStatus
 
   use Blank.AdminPage,
     schema: User,
     icon: "hero-user",
-    index_fields: [:id, :email],
+    index_fields: [:id, :email, :status],
     name: "user",
     plural_name: "users"
 
@@ -15,8 +16,9 @@ defmodule Blank.Pages.UsersLive do
   @impl true
   def mount(params, session, socket) do
     {:ok, socket} = super(params, session, socket)
+    socket = assign(socket, :deactivating_user, nil)
 
-    if can?(socket.assigns.current_user, :update, %Scope{resource_type: :user}) do
+    if can_edit_users?(socket) do
       {:ok, socket}
     else
       prefix = socket.router.__blank_prefix__()
@@ -31,6 +33,54 @@ defmodule Blank.Pages.UsersLive do
   end
 
   @impl true
+  def render(%{live_action: action} = assigns) when action in [:index, :import, :export] do
+    ~H"""
+    <AdminPage.admin_index {assigns}>
+      <:dialogs>
+        <.modal
+          :if={@deactivating_user}
+          id="deactivate-modal"
+          show
+          on_cancel={JS.push("close-deactivate")}
+        >
+          <h2>Deactivate {@deactivating_user.email}</h2>
+          <p>
+            Open sessions end now, and this user cannot sign in again until an admin reactivates them.
+          </p>
+          <.simple_form for={%{}} phx-submit="deactivate">
+            <.input type="textarea" name="reason" value="" label="Reason" required />
+            <:actions>
+              <.button type="submit">Deactivate</.button>
+            </:actions>
+          </.simple_form>
+        </.modal>
+      </:dialogs>
+      <:row_actions :let={{_id, item}}>
+        <button
+          :if={item.status == :active}
+          type="button"
+          id={"deactivate-user-#{item.id}"}
+          phx-click="open-deactivate"
+          phx-value-id={item.id}
+          class="text-error hover:text-error/70"
+        >
+          Deactivate
+        </button>
+        <button
+          :if={UserStatus.refused?(item.status)}
+          type="button"
+          id={"reactivate-user-#{item.id}"}
+          phx-click="reactivate"
+          phx-value-id={item.id}
+          class="text-primary/80 hover:text-primary"
+        >
+          Reactivate
+        </button>
+      </:row_actions>
+    </AdminPage.admin_index>
+    """
+  end
+
   def render(%{live_action: :edit} = assigns) do
     ~H"""
     <h2>Edit roles for {@item.email}</h2>
@@ -57,17 +107,58 @@ defmodule Blank.Pages.UsersLive do
 
   @impl true
   def handle_event("save-roles", params, socket) do
-    if can?(socket.assigns.current_user, :update, %Scope{resource_type: :user}) do
+    if can_edit_users?(socket) do
       roles =
         Map.get(params, "roles", [])
         |> Enum.map(&String.to_existing_atom/1)
 
       update_user_roles(socket, roles)
     else
-      {:noreply,
-       socket
-       |> put_flash(:error, "You are not authorized to edit users.")
-       |> push_patch(to: socket.assigns.active_link.url)}
+      {:noreply, deny_user_edit(socket)}
+    end
+  end
+
+  def handle_event("open-deactivate", %{"id" => id}, socket) do
+    if can_edit_users?(socket) do
+      case Blank.Accounts.get_user(id) do
+        nil -> {:noreply, socket}
+        user -> {:noreply, assign(socket, :deactivating_user, user)}
+      end
+    else
+      {:noreply, deny_user_edit(socket)}
+    end
+  end
+
+  def handle_event("close-deactivate", _params, socket) do
+    if can_edit_users?(socket) do
+      {:noreply, assign(socket, :deactivating_user, nil)}
+    else
+      {:noreply, deny_user_edit(socket)}
+    end
+  end
+
+  def handle_event("deactivate", %{"reason" => reason}, socket) do
+    if can_edit_users?(socket) do
+      reason = String.trim(reason || "")
+
+      if reason == "" do
+        {:noreply, put_flash(socket, :error, "A reason is required to deactivate a user.")}
+      else
+        deactivate_user(socket, reason)
+      end
+    else
+      {:noreply, deny_user_edit(socket)}
+    end
+  end
+
+  def handle_event("reactivate", %{"id" => id}, socket) do
+    if can_edit_users?(socket) do
+      case Blank.Accounts.get_user(id) do
+        nil -> {:noreply, socket}
+        user -> reactivate_user(socket, user)
+      end
+    else
+      {:noreply, deny_user_edit(socket)}
     end
   end
 
@@ -95,6 +186,57 @@ defmodule Blank.Pages.UsersLive do
         |> push_patch(to: socket.assigns.active_link.url)
         |> then(&{:noreply, &1})
     end
+  end
+
+  defp deactivate_user(%{assigns: %{deactivating_user: nil}} = socket, _reason) do
+    {:noreply, put_flash(socket, :error, "Open a user before deactivating.")}
+  end
+
+  defp deactivate_user(socket, reason) do
+    case Blank.Accounts.change_status(
+           socket.assigns.deactivating_user,
+           :deactivated,
+           socket.assigns.audit_context,
+           reason
+         ) do
+      {:ok, updated_user} ->
+        socket
+        |> assign(:deactivating_user, nil)
+        |> stream_insert(:items, updated_user)
+        |> put_flash(:info, "User deactivated successfully")
+        |> then(&{:noreply, &1})
+
+      {:error, _reason} ->
+        {:noreply, put_flash(socket, :error, "Failed to deactivate the user.")}
+    end
+  end
+
+  defp reactivate_user(socket, user) do
+    case Blank.Accounts.change_status(
+           user,
+           :active,
+           socket.assigns.audit_context,
+           nil
+         ) do
+      {:ok, updated_user} ->
+        socket
+        |> stream_insert(:items, updated_user)
+        |> put_flash(:info, "User reactivated successfully")
+        |> then(&{:noreply, &1})
+
+      {:error, _reason} ->
+        {:noreply, put_flash(socket, :error, "Failed to reactivate the user.")}
+    end
+  end
+
+  defp can_edit_users?(socket) do
+    can?(socket.assigns.current_user, :update, %Scope{resource_type: :user})
+  end
+
+  defp deny_user_edit(socket) do
+    socket
+    |> put_flash(:error, "You are not authorized to edit users.")
+    |> push_patch(to: socket.assigns.active_link.url)
   end
 
   defp allowed_roles do
