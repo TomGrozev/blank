@@ -3,9 +3,10 @@ defmodule Blank.Config do
   Configuration management for Blank.
 
   `Blank.Config` is the single owner of Blank's config reads: nothing else reads
-  the `:blank, :authorization` key, the `:blank, :repo` key, or the
-  `:blank, :access_filter` key. It reads config through `Application` and caches
-  only the allowed-role set, through `:persistent_term`.
+  the `:blank, :authorization` key, the `:blank, :repo` key, the
+  `:blank, :access_filter` key, or the `:blank, :identity` key. It reads config
+  through `Application` and caches only the allowed-role set, through
+  `:persistent_term`.
 
   The allowed-role set is the only cached value. `policy_module/0` and
   `role_mapper_config/0` read config at call time, so a config change made after
@@ -136,6 +137,21 @@ defmodule Blank.Config do
   end
 
   @doc """
+  Returns the configured external id claim for a provider, or `nil` when unset.
+
+  Reads `config :blank, :identity, external_id_claim: %{provider => claim}` at
+  call time, so a config change made after boot is visible on the next call.
+  The provider lookup accepts atom and string keys in both the config map and
+  the provider argument. The claim may be an atom or a string.
+  """
+  @spec external_id_claim(atom() | String.t()) :: atom() | String.t() | nil
+  def external_id_claim(provider) when is_atom(provider) or is_binary(provider) do
+    claims = Keyword.get(identity_config(), :external_id_claim, %{})
+
+    if is_map(claims), do: lookup_claim(claims, provider), else: nil
+  end
+
+  @doc """
   Returns the configured Ecto repo from `config :blank, :repo`.
 
   Reads at call time, so a config change made after boot is visible on the next
@@ -150,5 +166,30 @@ defmodule Blank.Config do
   # call, per CODING_STANDARDS.md rule 11.
   defp authorization_config do
     Application.get_env(:blank, :authorization, [])
+  end
+
+  defp identity_config do
+    Application.get_env(:blank, :identity, [])
+  end
+
+  defp lookup_claim(claims, provider) when is_atom(provider) do
+    case Map.fetch(claims, provider) do
+      {:ok, claim} -> claim
+      :error -> Map.get(claims, Atom.to_string(provider))
+    end
+  end
+
+  defp lookup_claim(claims, provider) when is_binary(provider) do
+    case Map.fetch(claims, provider) do
+      {:ok, claim} ->
+        claim
+
+      :error ->
+        try do
+          Map.get(claims, String.to_existing_atom(provider))
+        rescue
+          ArgumentError -> nil
+        end
+    end
   end
 end

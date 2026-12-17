@@ -227,6 +227,66 @@ defmodule Blank.ConfigTest do
     end
   end
 
+  describe "external_id_claim/1" do
+    test "returns nil when no identity config is set" do
+      original = Application.get_env(:blank, :identity)
+      on_exit(fn -> restore_env(:identity, original) end)
+
+      Application.delete_env(:blank, :identity)
+
+      assert Config.external_id_claim(:google) == nil
+      assert Config.external_id_claim("google") == nil
+    end
+
+    test "with an atom provider key returns the configured claim" do
+      original = Application.get_env(:blank, :identity)
+      on_exit(fn -> restore_env(:identity, original) end)
+
+      Application.put_env(:blank, :identity, external_id_claim: %{google: "external_id"})
+
+      assert Config.external_id_claim(:google) == "external_id"
+      assert Config.external_id_claim(:github) == nil
+    end
+
+    test "with a string provider key in config matches an atom provider" do
+      original = Application.get_env(:blank, :identity)
+      on_exit(fn -> restore_env(:identity, original) end)
+
+      Application.put_env(:blank, :identity, external_id_claim: %{"google" => :employee_id})
+
+      assert Config.external_id_claim(:google) == :employee_id
+    end
+
+    test "matches an atom provider key in config from a string provider" do
+      original = Application.get_env(:blank, :identity)
+      on_exit(fn -> restore_env(:identity, original) end)
+
+      Application.put_env(:blank, :identity, external_id_claim: %{google: "external_id"})
+
+      assert Config.external_id_claim("google") == "external_id"
+    end
+
+    test "matches a string provider key from a string provider" do
+      original = Application.get_env(:blank, :identity)
+      on_exit(fn -> restore_env(:identity, original) end)
+
+      Application.put_env(:blank, :identity, external_id_claim: %{"oidcc" => "sub"})
+
+      assert Config.external_id_claim("oidcc") == "sub"
+    end
+
+    test "with a config change made after boot returns the new claim" do
+      original = Application.get_env(:blank, :identity)
+      on_exit(fn -> restore_env(:identity, original) end)
+
+      Application.put_env(:blank, :identity, external_id_claim: %{google: "first"})
+      assert Config.external_id_claim(:google) == "first"
+
+      Application.put_env(:blank, :identity, external_id_claim: %{google: "second"})
+      assert Config.external_id_claim(:google) == "second"
+    end
+  end
+
   describe "repo/0" do
     test "returns the configured repo" do
       assert Config.repo() == TestApp.Repo

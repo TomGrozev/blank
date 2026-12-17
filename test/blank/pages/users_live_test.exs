@@ -123,6 +123,129 @@ defmodule Blank.Pages.UsersLiveTest do
     refute :system_admin in updated_user.roles
   end
 
+  test "with a local user, save-external-id sets external_id and creates an audit log", %{
+    conn: conn
+  } do
+    target_user = user_fixture(%{roles: [:member]})
+
+    {:ok, view, _html} = live(conn, "/admin/admins/#{target_user.id}/edit")
+
+    assert has_element?(view, "form[phx-submit=\"save-external-id\"]")
+
+    view
+    |> form("form[phx-submit=\"save-external-id\"]", %{"external_id" => "employee-42"})
+    |> render_submit()
+
+    assert_flash_info(view, "External ID updated successfully")
+
+    updated_user = TestApp.Repo.reload!(target_user)
+    assert updated_user.external_id == "employee-42"
+
+    log =
+      TestApp.Repo.one!(
+        from(a in Blank.Audit.AuditLog,
+          where: a.action == "accounts.external_id_updated",
+          order_by: [desc: :inserted_at],
+          limit: 1
+        )
+      )
+
+    assert log.params["source"] == "admin_ui"
+    assert log.params["user_id"] == target_user.id
+    assert log.params["external_id"] == "employee-42"
+    assert log.params["before_external_id"] == nil
+  end
+
+  test "with a local user that has an external_id, the form is prefilled and saving blank clears it",
+       %{conn: conn} do
+    target_user = user_fixture(%{roles: [:member], external_id: "existing-id"})
+
+    {:ok, view, _html} = live(conn, "/admin/admins/#{target_user.id}/edit")
+
+    assert has_element?(view, "input[name=\"external_id\"][value=\"existing-id\"]")
+
+    view
+    |> form("form[phx-submit=\"save-external-id\"]", %{"external_id" => "   "})
+    |> render_submit()
+
+    assert_flash_info(view, "External ID updated successfully")
+    assert TestApp.Repo.reload!(target_user).external_id == nil
+
+    log =
+      TestApp.Repo.one!(
+        from(a in Blank.Audit.AuditLog,
+          where: a.action == "accounts.external_id_updated",
+          order_by: [desc: :inserted_at],
+          limit: 1
+        )
+      )
+
+    assert log.params["external_id"] == nil
+    assert log.params["before_external_id"] == "existing-id"
+  end
+
+  test "with a duplicate external_id, save-external-id shows an error flash and keeps the value",
+       %{
+         conn: conn
+       } do
+    _owner = user_fixture(%{external_id: "taken-id"})
+    target_user = user_fixture(%{roles: [:member]})
+
+    {:ok, view, _html} = live(conn, "/admin/admins/#{target_user.id}/edit")
+
+    view
+    |> form("form[phx-submit=\"save-external-id\"]", %{"external_id" => "taken-id"})
+    |> render_submit()
+
+    assert render(view) =~ "Failed to update external ID"
+    assert TestApp.Repo.reload!(target_user).external_id == nil
+  end
+
+  test "with an IdP user, the external id form is hidden and the event is refused", %{
+    conn: conn
+  } do
+    {:ok, target_user} =
+      Blank.Accounts.create_ueberauth_user(%{
+        email: "idp-user@example.com",
+        name: "IdP User",
+        provider: "google",
+        external_uid: "uid_idp_ui_1",
+        external_id: "idp-existing",
+        roles: [:member]
+      })
+
+    {:ok, view, _html} = live(conn, "/admin/admins/#{target_user.id}/edit")
+
+    refute has_element?(view, "form[phx-submit=\"save-external-id\"]")
+
+    render_submit(view, "save-external-id", %{"external_id" => "should-not-set"})
+
+    assert render(view) =~ "External ID can only be set for local users."
+    assert TestApp.Repo.reload!(target_user).external_id == "idp-existing"
+
+    assert TestApp.Repo.all(
+             from(a in Blank.Audit.AuditLog,
+               where: a.action == "accounts.external_id_updated"
+             )
+           ) == []
+  end
+
+  test "with a non-system_admin, save-external-id mutation is refused", %{conn: conn} do
+    target_user = user_fixture(%{roles: [:member]})
+    non_admin_user = user_fixture(%{roles: [:member]})
+
+    conn = log_in_user(conn, non_admin_user)
+
+    with_admin_roles([:member], fn ->
+      assert {:error, {:redirect, %{to: _to, flash: flash}}} =
+               live(conn, "/admin/admins/#{target_user.id}/edit")
+
+      assert flash["error"] =~ "not authorized"
+    end)
+
+    assert TestApp.Repo.reload!(target_user).external_id == nil
+  end
+
   test "with the index page, each user's status is shown", %{conn: conn} do
     active_user = user_fixture(%{status: :active, roles: [:member]})
     deactivated_user = user_fixture(%{status: :deactivated, roles: [:member]})

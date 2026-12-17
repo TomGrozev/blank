@@ -90,30 +90,77 @@ defmodule Blank.Controllers.UeberauthCallbackController do
     name = auth.info.name
     existing_user = Accounts.get_user_by_provider_and_uid(provider, uid)
     effective_roles = mapper_roles || (existing_user && existing_user.roles) || [:member]
+    external_id_attrs = external_id_attrs(auth)
 
     if Blank.AccessFilter.allows?(auth, effective_roles) do
       case existing_user do
         nil ->
-          handle_new_user(conn, email, name, provider, uid, mapper_roles, audit_context)
+          handle_new_user(
+            conn,
+            email,
+            name,
+            provider,
+            uid,
+            mapper_roles,
+            audit_context,
+            external_id_attrs
+          )
 
         %Accounts.User{} = existing_user ->
-          handle_existing_user(conn, existing_user, email, name, mapper_roles, audit_context)
+          handle_existing_user(
+            conn,
+            existing_user,
+            email,
+            name,
+            mapper_roles,
+            audit_context,
+            external_id_attrs
+          )
       end
     else
       reject_access(conn, auth, audit_context)
     end
   end
 
-  defp handle_new_user(conn, email, name, provider, uid, mapper_roles, audit_context) do
+  # With no configured claim for the provider the attrs omit :external_id, so an
+  # existing user keeps their stored value; with a configured claim the attrs
+  # always include :external_id, including nil when the claim is missing.
+  defp external_id_attrs(%Ueberauth.Auth{} = auth) do
+    case Blank.Config.external_id_claim(auth.provider) do
+      nil -> %{}
+      claim -> %{external_id: external_id_value(Blank.Claims.fetch(auth, claim))}
+    end
+  end
+
+  defp external_id_value(value) when is_binary(value), do: value
+  defp external_id_value(value) when is_integer(value), do: Integer.to_string(value)
+  defp external_id_value(_value), do: nil
+
+  defp handle_new_user(
+         conn,
+         email,
+         name,
+         provider,
+         uid,
+         mapper_roles,
+         audit_context,
+         external_id_attrs
+       ) do
     initial_roles = mapper_roles || [:member]
 
-    case Accounts.create_ueberauth_user(%{
-           email: email,
-           name: name,
-           provider: to_string(provider),
-           external_uid: uid,
-           roles: initial_roles
-         }) do
+    attrs =
+      Map.merge(
+        %{
+          email: email,
+          name: name,
+          provider: to_string(provider),
+          external_uid: uid,
+          roles: initial_roles
+        },
+        external_id_attrs
+      )
+
+    case Accounts.create_ueberauth_user(attrs) do
       {:ok, user} ->
         Blank.Audit.log!(audit_context, "accounts.user_created", %{
           email: email,
@@ -132,8 +179,18 @@ defmodule Blank.Controllers.UeberauthCallbackController do
     end
   end
 
-  defp handle_existing_user(conn, existing_user, email, name, mapper_roles, audit_context) do
-    case Accounts.refresh_ueberauth_user(existing_user, %{email: email, name: name}) do
+  defp handle_existing_user(
+         conn,
+         existing_user,
+         email,
+         name,
+         mapper_roles,
+         audit_context,
+         external_id_attrs
+       ) do
+    attrs = Map.merge(%{email: email, name: name}, external_id_attrs)
+
+    case Accounts.refresh_ueberauth_user(existing_user, attrs) do
       {:ok, user} ->
         handle_refreshed_user(conn, user, mapper_roles, audit_context)
 

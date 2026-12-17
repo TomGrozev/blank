@@ -100,6 +100,15 @@ defmodule Blank.Pages.UsersLive do
         <.button type="submit">Update roles</.button>
       </:actions>
     </.simple_form>
+    <%= if is_nil(@item.provider) do %>
+      <h2>External ID</h2>
+      <.simple_form for={%{}} phx-submit="save-external-id">
+        <.input type="text" name="external_id" value={@item.external_id} label="External ID" />
+        <:actions>
+          <.button type="submit">Update external ID</.button>
+        </:actions>
+      </.simple_form>
+    <% end %>
     """
   end
 
@@ -113,6 +122,14 @@ defmodule Blank.Pages.UsersLive do
         |> Enum.map(&String.to_existing_atom/1)
 
       update_user_roles(socket, roles)
+    else
+      {:noreply, deny_user_edit(socket)}
+    end
+  end
+
+  def handle_event("save-external-id", params, socket) do
+    if can_edit_users?(socket) do
+      save_external_id(socket, params)
     else
       {:noreply, deny_user_edit(socket)}
     end
@@ -176,16 +193,44 @@ defmodule Blank.Pages.UsersLive do
         |> then(&{:noreply, &1})
 
       {:error, %Ecto.Changeset{} = changeset} ->
-        errors =
-          changeset
-          |> Ecto.Changeset.traverse_errors(fn {msg, _opts} -> msg end)
-          |> Enum.map_join("; ", fn {field, msgs} -> "#{field}: #{Enum.join(msgs, ", ")}" end)
-
         socket
-        |> put_flash(:error, "Failed to update roles: #{errors}")
+        |> put_flash(:error, "Failed to update roles: #{format_changeset_errors(changeset)}")
         |> push_patch(to: socket.assigns.active_link.url)
         |> then(&{:noreply, &1})
     end
+  end
+
+  defp save_external_id(socket, params) do
+    case socket.assigns.item do
+      %User{provider: nil} = user ->
+        case Blank.Accounts.update_external_id(user, Map.get(params, "external_id"),
+               source: "admin_ui",
+               audit_context: socket.assigns.audit_context
+             ) do
+          {:ok, updated_user} ->
+            socket
+            |> assign(:item, updated_user)
+            |> put_flash(:info, "External ID updated successfully")
+            |> then(&{:noreply, &1})
+
+          {:error, %Ecto.Changeset{} = changeset} ->
+            socket
+            |> put_flash(
+              :error,
+              "Failed to update external ID: #{format_changeset_errors(changeset)}"
+            )
+            |> then(&{:noreply, &1})
+        end
+
+      %User{} ->
+        {:noreply, put_flash(socket, :error, "External ID can only be set for local users.")}
+    end
+  end
+
+  defp format_changeset_errors(changeset) do
+    changeset
+    |> Ecto.Changeset.traverse_errors(fn {msg, _opts} -> msg end)
+    |> Enum.map_join("; ", fn {field, msgs} -> "#{field}: #{Enum.join(msgs, ", ")}" end)
   end
 
   defp deactivate_user(%{assigns: %{deactivating_user: nil}} = socket, _reason) do

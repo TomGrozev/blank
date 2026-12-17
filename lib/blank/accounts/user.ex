@@ -5,7 +5,8 @@ defmodule Blank.Accounts.User do
   Every identity that logs into the panel is a row in `blank_users`. The schema
   is fixed, not configurable. Fields: `:email`, `:name`, `:password` (virtual),
   `:hashed_password`, `:current_password` (virtual), `:provider`,
-  `:external_uid`, `:roles`, plus `:inserted_at` and `:updated_at` timestamps.
+  `:external_uid`, `:external_id`, `:roles`, plus `:inserted_at` and
+  `:updated_at` timestamps.
   Uses `Blank.EctoSchema` for `@binary_type` and related configuration.
   """
 
@@ -46,6 +47,7 @@ defmodule Blank.Accounts.User do
           current_password: String.t(),
           provider: String.t() | nil,
           external_uid: String.t() | nil,
+          external_id: String.t() | nil,
           roles: [atom()],
           status: Blank.Types.UserStatus.t(),
           inserted_at: DateTime.t(),
@@ -60,6 +62,7 @@ defmodule Blank.Accounts.User do
     field(:current_password, :string, virtual: true, redact: true)
     field(:provider, :string)
     field(:external_uid, :string)
+    field(:external_id, :string)
     field(:roles, {:array, Blank.Types.Role}, default: [])
 
     field(:status, Blank.Types.UserStatus, default: :active)
@@ -156,11 +159,12 @@ defmodule Blank.Accounts.User do
   @spec ueberauth_changeset(t(), map()) :: Ecto.Changeset.t()
   def ueberauth_changeset(user, attrs) do
     user
-    |> cast(attrs, [:email, :name, :provider, :external_uid, :roles])
+    |> cast(attrs, [:email, :name, :provider, :external_uid, :external_id, :roles])
     |> validate_required([:email, :provider, :external_uid])
     |> validate_format(:email, ~r/^[^\s]+@[^\s]+$/, message: "must have the @ sign and no spaces")
     |> validate_length(:email, max: 160)
     |> unique_constraint([:provider, :external_uid])
+    |> unique_constraint(:external_id)
   end
 
   @doc """

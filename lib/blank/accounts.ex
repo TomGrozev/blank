@@ -219,6 +219,64 @@ defmodule Blank.Accounts do
     end
   end
 
+  @doc """
+  Sets or clears a user's external_id and emits an audit log entry.
+
+  A `nil` or blank/whitespace-only string clears the value to `nil`. The
+  changeset enforces uniqueness of non-nil values.
+
+  `opts` must include:
+    * `:source` - a string identifying the origin of the change (e.g. `"admin_ui"`)
+    * `:audit_context` - a `Blank.Audit.AuditLog` struct
+
+  ## Examples
+
+      update_external_id(user, "employee-42", source: "admin_ui", audit_context: audit_log)
+      #=> {:ok, %User{external_id: "employee-42"}}
+
+  """
+  @spec update_external_id(User.t(), String.t() | nil, Keyword.t()) ::
+          {:ok, User.t()} | {:error, Ecto.Changeset.t()}
+  def update_external_id(%User{} = user, external_id, opts) do
+    before_external_id = user.external_id
+    source = Keyword.fetch!(opts, :source)
+    audit_context = Keyword.fetch!(opts, :audit_context)
+
+    changeset =
+      user
+      |> Ecto.Changeset.cast(%{external_id: normalize_external_id(external_id)}, [:external_id])
+      |> Ecto.Changeset.unique_constraint(:external_id)
+
+    Ecto.Multi.new()
+    |> Ecto.Multi.update(:user, changeset)
+    |> Audit.multi(
+      audit_context,
+      "accounts.external_id_updated",
+      fn audit_log, %{user: updated_user} ->
+        %{
+          audit_log
+          | params: %{
+              user_id: updated_user.id,
+              external_id: updated_user.external_id,
+              before_external_id: before_external_id,
+              source: source
+            }
+        }
+      end
+    )
+    |> Blank.Config.repo().transaction()
+    |> case do
+      {:ok, %{user: user}} -> {:ok, user}
+      {:error, :user, changeset, _} -> {:error, changeset}
+    end
+  end
+
+  defp normalize_external_id(value) when is_binary(value) do
+    if String.trim(value) == "", do: nil, else: value
+  end
+
+  defp normalize_external_id(_value), do: nil
+
   ## Status
 
   @doc """

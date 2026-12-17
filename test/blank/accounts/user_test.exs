@@ -1,6 +1,7 @@
 defmodule Blank.Accounts.UserTest do
   use TestApp.DataCase
 
+  alias Blank.Accounts
   alias Blank.Accounts.User
 
   import Blank.Fixtures
@@ -175,6 +176,53 @@ defmodule Blank.Accounts.UserTest do
       changeset = Ecto.Changeset.change(user)
       result = User.validate_current_password(changeset, "WRONG_password123!")
       assert {"is not valid", _} = result.errors[:current_password]
+    end
+  end
+
+  # ── ueberauth_changeset/2 external_id ──
+
+  describe "ueberauth_changeset/2 external_id" do
+    test "returns an error when two users hold the same external_id" do
+      assert {:ok, _first} =
+               Accounts.create_ueberauth_user(%{
+                 email: "external_one@example.com",
+                 name: "External One",
+                 provider: "oidcc",
+                 external_uid: "uid_external_one",
+                 external_id: "employee-42"
+               })
+
+      assert {:error, changeset} =
+               Accounts.create_ueberauth_user(%{
+                 email: "external_two@example.com",
+                 name: "External Two",
+                 provider: "oidcc",
+                 external_uid: "uid_external_two",
+                 external_id: "employee-42"
+               })
+
+      assert %{external_id: ["has already been taken"]} = errors_on(changeset)
+    end
+
+    test "returns nil for multiple users without an external_id" do
+      assert {:ok, first} =
+               Accounts.create_ueberauth_user(%{
+                 email: "nil_one@example.com",
+                 name: "Nil One",
+                 provider: "oidcc",
+                 external_uid: "uid_nil_one"
+               })
+
+      assert {:ok, second} =
+               Accounts.create_ueberauth_user(%{
+                 email: "nil_two@example.com",
+                 name: "Nil Two",
+                 provider: "oidcc",
+                 external_uid: "uid_nil_two"
+               })
+
+      assert first.external_id == nil
+      assert second.external_id == nil
     end
   end
 

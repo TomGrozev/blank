@@ -58,6 +58,26 @@ Blank reads the claims from the IdP response that ueberauth puts in `auth.extra.
 | `:role_mapper` | `module() \| {module(), keyword()}` | `nil` | Maps IdP claims to roles on login. Plain module is shorthand for `{module, []}`. |
 | `:admin_roles` | `[atom()]` | `[:system_admin]` | Roles that may open the `blank_admin` scope. A signed-in user without one of them is redirected to `:non_admin_home` with a flash, or to the no-access page when `:non_admin_home` is unset. The `can?/3` policy check still governs actions inside the panel. |
 
+## Identity config (`config :blank, :identity, ...`)
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `:external_id_claim` | `%{provider => claim}` | `%{}` | Names the IdP claim that holds each user's external ID. Blank reads the claim at every IdP sign-in and stores its value in the user's `external_id`. See below. |
+
+### External ID claim (`config :blank, :identity, external_id_claim`)
+
+Each user has a nullable `external_id`. The config maps a provider to the claim that carries the external ID:
+
+```elixir
+config :blank, :identity,
+  external_id_claim: %{
+    github: "user_id",
+    adfs: "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/employeeid"
+  }
+```
+
+Provider keys may be atoms or strings, and the claim may be an atom or a string. At every IdP sign-in, Blank reads the claim from `auth.extra.raw_info` and overwrites the user's `external_id` with the value. A missing claim stores `nil` and the sign-in still succeeds. A provider with no configured claim is skipped, so its users keep the stored value. Admins can set `external_id` by hand for local users on the Users page.
+
 ## Ueberauth config (`config :ueberauth, Ueberauth, ...`)
 
 | Key | Type | Default | Description |
@@ -100,6 +120,9 @@ config :blank, :authorization,
   policy_module: MyApp.Policy,
   role_mapper: {Blank.Authorization.RoleMappers.GitHub,
                 [team_slug_to_role: %{"payments-team" => :payment_manager}]}
+
+config :blank, :identity,
+  external_id_claim: %{github: "user_id"}
 
 config :ueberauth, Ueberauth,
   providers: [github: {Ueberauth.Strategy.Github, []}]

@@ -87,6 +87,27 @@ defmodule Blank.Audit.AuditLogTest do
       assert log.params == %{}
     end
 
+    test "accounts.external_id_updated with user_id, external_id, before_external_id, source" do
+      context = AuditLog.system()
+
+      log =
+        AuditLog.build!(context, "accounts.external_id_updated", %{
+          user_id: 1,
+          external_id: "employee-42",
+          before_external_id: nil,
+          source: "admin_ui"
+        })
+
+      assert log.action == "accounts.external_id_updated"
+
+      assert log.params == %{
+               user_id: 1,
+               external_id: "employee-42",
+               before_external_id: nil,
+               source: "admin_ui"
+             }
+    end
+
     test "accounts.roles_updated with user_id, roles, before_roles, source" do
       context = AuditLog.system()
 

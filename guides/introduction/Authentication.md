@@ -162,12 +162,16 @@ Every identity that logs into Blank — whether through email/password or throug
 | `hashed_password` | Bcrypt hash | `nil` |
 | `provider` | `nil` | strategy atom as string (`"github"`, `"google"`) |
 | `external_uid` | `nil` | IdP-side unique identifier |
+| `external_id` | set by an Admin | IdP claim value, refreshed at every sign-in |
 | `roles` | array of atoms | array of atoms |
 
-The table has two unique indexes to enforce identity constraints:
+The table has three unique indexes to enforce identity constraints:
 
-1. **`(provider, external_uid)`** — prevents duplicate IdP identities for the same provider.
-2. **`email` filtered to `provider IS NULL`** — ensures local emails are unique, but the same email address can appear from multiple IdP rows.
+1. **`(provider, external_uid)`** prevents duplicate IdP identities for the same provider.
+2. **`email` filtered to `provider IS NULL`** ensures local emails are unique, but the same email address can appear from multiple IdP rows.
+3. **`external_id` filtered to non-null values** prevents two users from holding the same external ID; rows with a `nil` value are exempt.
+
+`external_id` is a nullable string that ties a user row to an identifier the host already knows, such as an employee number. `config :blank, :identity, external_id_claim:` names the IdP claim per provider, and Blank refreshes the value from that claim at every IdP sign-in. An Admin sets the value by hand for local users on the Users page.
 
 Email and name are mutable display fields refreshed on every IdP login. They are never identity keys — the composite `(provider, external_uid)` is the external identity key, and the surrogate `id` is the foreign key target for audit logs.
 
