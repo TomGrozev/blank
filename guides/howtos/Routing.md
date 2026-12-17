@@ -168,7 +168,7 @@ Every route in a `blank_admin` scope sits behind a role gate. The roles that may
 
 A user who passes the role gate still needs the fine-grained `can?/3` policy check inside the panel. The gate decides who may open the panel, and `can?/3` decides what they may do there.
 
-After sign-in, an admin goes to the saved return path, or to the admin panel when there is none. A non-admin always goes to `non_admin_home`, or to the no-access page when it is unset.
+After sign-in, an admin goes to the saved return path, or to the admin panel when there is none. A non-admin goes to the saved return path when it lies in a `blank_authenticated` block; otherwise they go to `non_admin_home`, or to the no-access page when it is unset.
 
 ### Where non-admins land
 

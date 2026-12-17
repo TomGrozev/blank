@@ -425,6 +425,9 @@ defmodule Blank.Router do
       unless Module.get_attribute(__MODULE__, :blank_authenticated_prefix) do
         @blank_authenticated_prefix Phoenix.Router.scoped_path(__MODULE__, path)
                                     |> String.replace_suffix("/", "")
+
+        @doc false
+        def __blank_authenticated_prefix__, do: @blank_authenticated_prefix
       end
     end
   end
