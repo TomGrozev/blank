@@ -456,6 +456,12 @@ defmodule Blank.Plugs.Auth do
     end
   end
 
+  @doc false
+  @spec skip_csrf_protection(Plug.Conn.t(), keyword()) :: Plug.Conn.t()
+  def skip_csrf_protection(conn, _opts) do
+    put_private(conn, :plug_skip_csrf_protection, true)
+  end
+
   @doc """
   Used for routes that require the user to not be authenticated.
   """

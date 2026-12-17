@@ -204,8 +204,21 @@ defmodule Blank.Router do
 
           post "/log_in", Blank.Controllers.SessionController, :create
           get("/:provider", Ueberauth, :request, as: :ueberauth)
+        end
+
+        # AD FS sends the OIDC callback as a cross-site POST (form_post), and
+        # ueberauth_oidcc validates its own encrypted state cookie. The skip
+        # must run before :blank_browser's protect_from_forgery.
+        scope path, alias: false, as: false do
+          pipe_through [:skip_csrf_protection, :blank_browser, :redirect_if_user_is_authenticated]
 
           get(
+            "/:provider/callback",
+            Blank.Controllers.UeberauthCallbackController,
+            :callback
+          )
+
+          post(
             "/:provider/callback",
             Blank.Controllers.UeberauthCallbackController,
             :callback

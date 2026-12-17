@@ -156,6 +156,16 @@ defmodule Blank.RouterTest do
                )
     end
 
+    test "with POST, defines the ueberauth callback route" do
+      assert %{plug: Blank.Controllers.UeberauthCallbackController, plug_opts: :callback} =
+               Phoenix.Router.route_info(
+                 TestAppWeb.Router,
+                 "POST",
+                 "/auth/github/callback",
+                 _opts = []
+               )
+    end
+
     test "defines the logout route" do
       assert %{} =
                Phoenix.Router.route_info(
