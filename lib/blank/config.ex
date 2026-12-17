@@ -4,7 +4,8 @@ defmodule Blank.Config do
 
   `Blank.Config` is the single owner of Blank's config reads: nothing else reads
   the `:blank, :authorization` key, the `:blank, :identity` key, the
-  `:blank, :repo` key, or the `:blank, :access_filter` key. It reads config
+  `:blank, :repo` key, the `:blank, :access_filter` key, or the
+  `:blank, :new_users` key. It reads config
   through `Application` and caches only the allowed-role set, through
   `:persistent_term`.
 
@@ -181,6 +182,18 @@ defmodule Blank.Config do
   @doc false
   @spec identity_config() :: term()
   def identity_config, do: Application.get_env(:blank, :identity, [])
+
+  @doc """
+  Returns how first-time IdP sign-ins create users.
+
+  Reads from `config :blank, new_users: :automatic | :approval` at call time.
+  Defaults to `:automatic`, which creates an active user; `:approval` creates a
+  pending user that waits for an admin.
+  """
+  @spec new_users() :: :automatic | :approval
+  def new_users do
+    Application.get_env(:blank, :new_users, :automatic)
+  end
 
   @doc """
   Returns the configured Ecto repo from `config :blank, :repo`.

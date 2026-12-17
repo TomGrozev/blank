@@ -15,6 +15,13 @@ defmodule Blank.AuthFlowTest do
   @valid_email "user@example.com"
   @valid_password "Str0ng!Passw0rd"
 
+  defmodule ApprovalMapper do
+    @behaviour Blank.Authorization.RoleMapper
+
+    @impl true
+    def map_claims(_auth, _opts), do: [:system_admin, :member]
+  end
+
   setup %{conn: conn} do
     user = user_fixture(%{email: @valid_email, password: @valid_password})
     %{conn: conn, user: user}
@@ -455,6 +462,84 @@ defmodule Blank.AuthFlowTest do
   # ── UeberauthCallbackController.callback/2 — success path (new user) ──
 
   describe "UeberauthCallbackController.callback/2 — new user" do
+    test "with default automatic mode, creates an active user and starts a session" do
+      with_config(:new_users, :automatic, fn ->
+        auth =
+          ueberauth_auth(
+            email: "auto_oauth@example.com",
+            name: "Auto OAuth",
+            uid: "uid_auto_1"
+          )
+
+        conn =
+          build_ueberauth_conn(%{ueberauth_auth: auth})
+          |> UeberauthCallbackController.callback(%{"provider" => "google"})
+
+        assert %{status: 302} = conn
+        assert get_session(conn, :user_token)
+
+        user = Accounts.get_user_by_provider_and_uid(:google, "uid_auto_1")
+        assert user.status == :active
+        assert user.roles == [:member]
+      end)
+    end
+
+    test "with approval mode, creates a pending user with [:member], starts no session, and shows request sent" do
+      with_config(:new_users, :approval, fn ->
+        auth =
+          ueberauth_auth(
+            email: "pending_oauth@example.com",
+            name: "Pending OAuth",
+            uid: "uid_pending_1"
+          )
+
+        conn =
+          build_ueberauth_conn(%{ueberauth_auth: auth})
+          |> UeberauthCallbackController.callback(%{"provider" => "google"})
+
+        assert redirected_to(conn) == "/auth/status"
+        refute get_session(conn, :user_token)
+
+        user = Accounts.get_user_by_provider_and_uid(:google, "uid_pending_1")
+        assert user.status == :pending
+        assert user.roles == [:member]
+        assert get_session(conn, :blank_status_user_id) == user.id
+
+        status_conn =
+          build_conn()
+          |> Plug.Test.init_test_session(%{
+            blank_status_user_id: get_session(conn, :blank_status_user_id)
+          })
+
+        {:ok, _view, html} = live(status_conn, "/auth/status")
+        assert html =~ "Your request has been sent."
+      end)
+    end
+
+    test "with approval mode and a role mapper, creates a pending user with mapper roles" do
+      with_config(:new_users, :approval, fn ->
+        with_authorization([role_mapper: {ApprovalMapper, []}], fn ->
+          auth =
+            ueberauth_auth(
+              email: "pending_mapped@example.com",
+              name: "Pending Mapped",
+              uid: "uid_pending_mapped_1"
+            )
+
+          conn =
+            build_ueberauth_conn(%{ueberauth_auth: auth})
+            |> UeberauthCallbackController.callback(%{"provider" => "google"})
+
+          assert redirected_to(conn) == "/auth/status"
+          refute get_session(conn, :user_token)
+
+          user = Accounts.get_user_by_provider_and_uid(:google, "uid_pending_mapped_1")
+          assert user.status == :pending
+          assert user.roles == [:system_admin, :member]
+        end)
+      end)
+    end
+
     test "creates user from ueberauth auth and logs in" do
       auth = ueberauth_auth(email: "new_oauth@example.com", name: "New OAuth", uid: "uid_new_1")
 
@@ -503,9 +588,142 @@ defmodule Blank.AuthFlowTest do
     end
   end
 
-  # ── UeberauthCallbackController.callback/2 — success path (existing user) ──
+  # ── UeberauthCallbackController.callback/2 — existing user ──
 
   describe "UeberauthCallbackController.callback/2 — existing user" do
+    test "with a pending user, starts no session and redirects to the status page" do
+      {:ok, user} =
+        Accounts.create_ueberauth_user(%{
+          email: "existing_pending@example.com",
+          name: "Existing Pending",
+          provider: "google",
+          external_uid: "uid_existing_pending_1",
+          roles: [:member],
+          status: :pending
+        })
+
+      auth =
+        ueberauth_auth(
+          email: "existing_pending@example.com",
+          name: "Existing Pending",
+          uid: "uid_existing_pending_1"
+        )
+
+      conn =
+        build_ueberauth_conn(%{ueberauth_auth: auth})
+        |> UeberauthCallbackController.callback(%{"provider" => "google"})
+
+      assert redirected_to(conn) == "/auth/status"
+      refute get_session(conn, :user_token)
+      assert get_session(conn, :blank_status_user_id) == user.id
+    end
+
+    test "with an approved pending user and role mapper, signs in with mapper roles" do
+      {:ok, user} =
+        Accounts.create_ueberauth_user(%{
+          email: "approved_mapped@example.com",
+          name: "Approved Mapped",
+          provider: "google",
+          external_uid: "uid_approved_mapped_1",
+          roles: [:member],
+          status: :pending
+        })
+
+      {:ok, user} = Accounts.change_status(user, :active, AuditLog.system(), nil)
+
+      with_authorization([role_mapper: {ApprovalMapper, []}], fn ->
+        auth =
+          ueberauth_auth(
+            email: "approved_mapped@example.com",
+            name: "Approved Mapped",
+            uid: "uid_approved_mapped_1"
+          )
+
+        conn =
+          build_ueberauth_conn(%{ueberauth_auth: auth})
+          |> UeberauthCallbackController.callback(%{"provider" => "google"})
+
+        assert %{status: 302} = conn
+        assert get_session(conn, :user_token)
+
+        updated = Accounts.get_user(user.id)
+        assert updated.status == :active
+        assert updated.roles == [:system_admin, :member]
+      end)
+    end
+
+    test "with an approved pending user and no mapper, signs in with [:member]" do
+      {:ok, user} =
+        Accounts.create_ueberauth_user(%{
+          email: "approved_plain@example.com",
+          name: "Approved Plain",
+          provider: "google",
+          external_uid: "uid_approved_plain_1",
+          roles: [:member],
+          status: :pending
+        })
+
+      {:ok, user} = Accounts.change_status(user, :active, AuditLog.system(), nil)
+
+      auth =
+        ueberauth_auth(
+          email: "approved_plain@example.com",
+          name: "Approved Plain",
+          uid: "uid_approved_plain_1"
+        )
+
+      conn =
+        build_ueberauth_conn(%{ueberauth_auth: auth})
+        |> UeberauthCallbackController.callback(%{"provider" => "google"})
+
+      assert %{status: 302} = conn
+      assert get_session(conn, :user_token)
+
+      updated = Accounts.get_user(user.id)
+      assert updated.status == :active
+      assert updated.roles == [:member]
+    end
+
+    test "with a rejected user, shows the rejection reason on the status page" do
+      {:ok, user} =
+        Accounts.create_ueberauth_user(%{
+          email: "rejected_user@example.com",
+          name: "Rejected User",
+          provider: "google",
+          external_uid: "uid_rejected_1",
+          roles: [:member],
+          status: :pending
+        })
+
+      {:ok, user} =
+        Accounts.change_status(user, :rejected, AuditLog.system(), "not eligible for access")
+
+      auth =
+        ueberauth_auth(
+          email: "rejected_user@example.com",
+          name: "Rejected User",
+          uid: "uid_rejected_1"
+        )
+
+      conn =
+        build_ueberauth_conn(%{ueberauth_auth: auth})
+        |> UeberauthCallbackController.callback(%{"provider" => "google"})
+
+      assert redirected_to(conn) == "/auth/status"
+      refute get_session(conn, :user_token)
+      assert get_session(conn, :blank_status_user_id) == user.id
+
+      status_conn =
+        build_conn()
+        |> Plug.Test.init_test_session(%{
+          blank_status_user_id: get_session(conn, :blank_status_user_id)
+        })
+
+      {:ok, _view, html} = live(status_conn, "/auth/status")
+      assert html =~ "Access refused"
+      assert html =~ "not eligible for access"
+    end
+
     test "refreshes user email/name and logs in" do
       # Create a ueberauth user first
       {:ok, existing_user} =

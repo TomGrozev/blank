@@ -109,6 +109,35 @@ defmodule Blank.Controllers.UeberauthCallbackControllerRoleMapperTest do
       assert user.roles == [:member]
     end
 
+    test "with approval mode, new user is pending with mapper roles and gets no session" do
+      original_new_users = Application.get_env(:blank, :new_users)
+
+      on_exit(fn ->
+        case original_new_users do
+          nil -> Application.delete_env(:blank, :new_users)
+          value -> Application.put_env(:blank, :new_users, value)
+        end
+      end)
+
+      Application.put_env(:blank, :new_users, :approval)
+
+      with_role_mapper({StaticMapper, []}, fn ->
+        auth = ueberauth_auth(email: "pending_mapper@example.com", uid: "uid_pending_mapper_1")
+
+        conn =
+          build_ueberauth_conn(%{ueberauth_auth: auth})
+          |> UeberauthCallbackController.callback(%{"provider" => "google"})
+
+        assert redirected_to(conn) == "/auth/status"
+        refute get_session(conn, :user_token)
+
+        user = Accounts.get_user_by_provider_and_uid(:google, "uid_pending_mapper_1")
+        assert user.status == :pending
+        assert user.roles == [:system_admin, :member]
+        assert get_session(conn, :blank_status_user_id) == user.id
+      end)
+    end
+
     test "existing user roles are NOT overwritten" do
       {:ok, existing_user} =
         Accounts.create_ueberauth_user(%{

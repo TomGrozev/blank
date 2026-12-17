@@ -11,6 +11,7 @@ Blank uses several config namespaces. This page is the complete reference for ev
 | `:use_local_timezone` | `boolean()` | `false` | Display timestamps in the browser's timezone instead of UTC. |
 | `:additional_exporters` | `[module()]` | `[]` | Custom exporter modules to appear in the export dropdown. Each must implement the `Blank.Exporter` behaviour. |
 | `:access_filter` | `[{atom() \| String.t(), [String.t()]}]` | `[]` | IdP sign-in gate: each condition is a claim name with a list of accepted values, and all conditions must match for sign-in to proceed. See below. |
+| `:new_users` | `:automatic \| :approval` | `:automatic` | Policy for the first IdP sign-in. `:automatic` creates an active user as before. `:approval` creates a pending user and shows the request-sent status page until an Admin approves or rejects them; approval grants the role mapper's roles, or `[:member]` without a mapper. Local users always start active. See below. |
 | `:force_ecto_schema` | `boolean()` | `false` | Force Ecto schema even if `ArangoXEcto` is available. Compile-time only. |
 | `:non_admin_home` | `String.t() \| nil` | `nil` | Path where a user without an admin role lands after sign-in and when the admin gate refuses them. When unset, they see a no-access page at `<blank_auth prefix>/no_access`. |
 
@@ -39,6 +40,14 @@ config :blank, access_filter: [{"https://example.com/roles", ["admin"]}]
 Each condition is a `{claim, values}` pair, where `claim` is an atom or a string naming an IdP claim and `values` is a list of accepted strings. All conditions must match for sign-in to proceed. Values compare as exact strings with case ignored. If the claim's value is a list (for example a `groups` claim), the condition matches when any element of the list is in `values`. An empty filter admits everyone; an empty `values` list matches nothing.
 
 Blank reads the claims from the IdP response that ueberauth puts in `auth.extra.raw_info` and does not store them. The filter is checked at every IdP sign-in, for new and existing users. A user who fails it sees the No access page and their user status does not change. Local email/password users and users holding `:system_admin` skip the filter.
+
+### New-user policy (`config :blank, new_users`)
+
+```elixir
+config :blank, new_users: :approval
+```
+
+The policy decides what the first IdP sign-in that passes the access filter does. `:automatic`, the default, creates an active user as before. `:approval` creates a pending user instead: no session starts and the user sees the request-sent page at the `blank_auth` status route. There is no request form and no notification. An Admin approves or rejects the user on the Users page, and the next sign-in of an approved user gets the role mapper's roles, or `[:member]` when no mapper is set. Local users from bootstrap or the admin UI always start active, whatever the policy says.
 
 ## Auth config (`config :blank, :auth, ...`)
 
@@ -133,4 +142,5 @@ Blank validates config at application start. Invalid config raises at boot:
 | `:local_login` is `:disabled` with no ueberauth providers | Boot-time `Blank.Errors.InvalidConfigError` |
 | `:external_id_claim` is not a map of atom or string keys to atom or string values | Boot-time `Blank.Errors.InvalidConfigError` (`caller: :identity`) |
 | Invalid role returned from a role mapper | Login failure (runtime, not boot failure) |
+| Invalid `:new_users` (not `:automatic` or `:approval`) | Boot-time `Blank.Errors.InvalidConfigError` |
 | Malformed `:access_filter` (not a list of `{claim, values}` pairs) | Boot-time `Blank.Errors.InvalidConfigError` |

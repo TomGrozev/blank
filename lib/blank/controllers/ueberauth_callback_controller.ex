@@ -112,24 +112,33 @@ defmodule Blank.Controllers.UeberauthCallbackController do
 
   defp handle_new_user(conn, identity, mapper_roles, audit_context) do
     initial_roles = mapper_roles || [:member]
+    approval_mode? = Blank.Config.new_users() == :approval
 
-    case Accounts.create_ueberauth_user(%{
-           email: identity.email,
-           name: identity.name,
-           provider: to_string(identity.provider),
-           external_uid: identity.uid,
-           external_id: identity.external_id,
-           roles: initial_roles
-         }) do
+    attrs = %{
+      email: identity.email,
+      name: identity.name,
+      provider: to_string(identity.provider),
+      external_uid: identity.uid,
+      external_id: identity.external_id,
+      roles: initial_roles
+    }
+
+    attrs = if approval_mode?, do: Map.put(attrs, :status, :pending), else: attrs
+
+    case Accounts.create_ueberauth_user(attrs) do
       {:ok, user} ->
         Blank.Audit.log!(audit_context, "accounts.user_created", %{
           email: identity.email,
           roles: user.roles
         })
 
-        conn
-        |> put_flash(:info, "Welcome!")
-        |> Auth.log_in(user)
+        if approval_mode? do
+          Auth.log_in(conn, user)
+        else
+          conn
+          |> put_flash(:info, "Welcome!")
+          |> Auth.log_in(user)
+        end
 
       {:error, _changeset} ->
         redirect_with_error(

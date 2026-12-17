@@ -129,6 +129,37 @@ defmodule Blank.Controllers.UeberauthCallbackControllerAccessFilterTest do
       end)
     end
 
+    test "with approval mode and a new user whose claim is not allowed, creates no user" do
+      original_new_users = Application.get_env(:blank, :new_users)
+
+      on_exit(fn ->
+        case original_new_users do
+          nil -> Application.delete_env(:blank, :new_users)
+          value -> Application.put_env(:blank, :new_users, value)
+        end
+      end)
+
+      Application.put_env(:blank, :new_users, :approval)
+
+      with_access_filter([groups: ["staff"]], fn ->
+        auth =
+          ueberauth_auth(
+            email: "pending_refused@example.com",
+            uid: "uid_pending_refused_1",
+            raw_info: %{"groups" => ["contractor"]}
+          )
+
+        conn =
+          build_ueberauth_conn(%{ueberauth_auth: auth})
+          |> UeberauthCallbackController.callback(%{"provider" => "google"})
+
+        assert redirected_to(conn) == "/auth/no_access"
+        refute get_session(conn, :user_token)
+        assert get_session(conn, :blank_status_user_id) == nil
+        assert Accounts.get_user_by_provider_and_uid(:google, "uid_pending_refused_1") == nil
+      end)
+    end
+
     test "with a new user whose claim is not allowed, returns no access and creates no user" do
       with_access_filter([groups: ["staff"]], fn ->
         auth =

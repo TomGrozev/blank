@@ -185,6 +185,52 @@ defmodule Blank.ApplicationTest do
     end
   end
 
+  # ── validate_new_users_config!/0 (via start/2) ──
+
+  describe "validate_new_users_config!/0" do
+    test "with an invalid value returns InvalidConfigError" do
+      original = Application.get_env(:blank, :new_users)
+
+      on_exit(fn ->
+        case original do
+          nil -> Application.delete_env(:blank, :new_users)
+          value -> Application.put_env(:blank, :new_users, value)
+        end
+      end)
+
+      Application.put_env(:blank, :new_users, :maybe)
+
+      err =
+        assert_raise InvalidConfigError, fn ->
+          BlankApp.start(:normal, [])
+        end
+
+      assert err.caller == :new_users
+      assert err.module == Blank.Config
+      assert err.key == :new_users
+      assert err.value == :maybe
+      assert err.source == :app_env
+      assert err.usage =~ "new_users"
+      assert err.usage =~ "config :blank, new_users: :approval"
+      assert Exception.message(err) =~ "The `:new_users` config key is invalid."
+    end
+
+    test "with :approval does not raise" do
+      original = Application.get_env(:blank, :new_users)
+
+      on_exit(fn ->
+        case original do
+          nil -> Application.delete_env(:blank, :new_users)
+          value -> Application.put_env(:blank, :new_users, value)
+        end
+      end)
+
+      Application.put_env(:blank, :new_users, :approval)
+
+      assert is_tuple(start_ignoring_already_started())
+    end
+  end
+
   # The application is already started by the test harness, so starting it
   # again fails in the supervisor after the validators pass. Trap the linked
   # exit so the validators themselves are what the test observes.

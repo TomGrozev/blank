@@ -310,6 +310,159 @@ defmodule Blank.Pages.UsersLiveTest do
     refute html =~ user.email
   end
 
+  test "with a pending user, the row offers Approve and Reject instead of Deactivate", %{
+    conn: conn
+  } do
+    pending_user = user_fixture(%{status: :pending, roles: [:member]})
+    active_user = user_fixture(%{status: :active, roles: [:member]})
+
+    {:ok, view, _html} = live(conn, "/admin/admins")
+    render_async(view)
+
+    assert has_element?(view, "#approve-user-#{pending_user.id}")
+    assert has_element?(view, "#reject-user-#{pending_user.id}")
+    refute has_element?(view, "#deactivate-user-#{pending_user.id}")
+    refute has_element?(view, "#reactivate-user-#{pending_user.id}")
+
+    assert has_element?(view, "#deactivate-user-#{active_user.id}")
+    refute has_element?(view, "#approve-user-#{active_user.id}")
+    refute has_element?(view, "#reject-user-#{active_user.id}")
+  end
+
+  test "clicking Approve activates a pending user and records history and an audit event", %{
+    conn: conn
+  } do
+    admin = user_fixture()
+    conn = log_in_user(conn, admin)
+    target_user = user_fixture(%{status: :pending, roles: [:member]})
+
+    {:ok, view, _html} = live(conn, "/admin/admins")
+    render_async(view)
+
+    view
+    |> element("#approve-user-#{target_user.id}")
+    |> render_click()
+
+    assert TestApp.Repo.reload!(target_user).status == :active
+
+    change = Blank.Accounts.latest_status_change(target_user)
+    assert %{from_status: :pending, to_status: :active, reason: nil, actor_id: actor_id} = change
+    assert actor_id == admin.id
+
+    log = latest_status_audit_log()
+    assert log.user_id == admin.id
+    assert log.params["user_id"] == target_user.id
+    assert log.params["from_status"] == "pending"
+    assert log.params["to_status"] == "active"
+
+    assert render(view) =~ "User approved successfully"
+    render_async(view)
+
+    assert has_element?(view, "#deactivate-user-#{target_user.id}")
+    refute has_element?(view, "#approve-user-#{target_user.id}")
+    refute has_element?(view, "#reject-user-#{target_user.id}")
+  end
+
+  test "clicking Reject with a reason rejects a pending user and records the reason", %{
+    conn: conn
+  } do
+    admin = user_fixture()
+    conn = log_in_user(conn, admin)
+    target_user = user_fixture(%{status: :pending, roles: [:member]})
+
+    {:ok, view, _html} = live(conn, "/admin/admins")
+    render_async(view)
+
+    view
+    |> element("#reject-user-#{target_user.id}")
+    |> render_click()
+
+    assert has_element?(view, "#reject-modal")
+    assert render(view) =~ "Reject #{target_user.email}"
+
+    view
+    |> form("form[phx-submit=\"reject\"]", %{"reason" => "duplicate account"})
+    |> render_submit()
+
+    assert TestApp.Repo.reload!(target_user).status == :rejected
+
+    change = Blank.Accounts.latest_status_change(target_user)
+    assert %{from_status: :pending, to_status: :rejected, reason: "duplicate account"} = change
+    assert change.actor_id == admin.id
+
+    log = latest_status_audit_log()
+    assert log.user_id == admin.id
+    assert log.params["user_id"] == target_user.id
+    assert log.params["from_status"] == "pending"
+    assert log.params["to_status"] == "rejected"
+    assert log.params["reason"] == "duplicate account"
+
+    assert render(view) =~ "User rejected successfully"
+    render_async(view)
+
+    assert has_element?(view, "#reactivate-user-#{target_user.id}")
+    refute has_element?(view, "#approve-user-#{target_user.id}")
+    refute has_element?(view, "#reject-user-#{target_user.id}")
+  end
+
+  test "clicking Reject without a reason leaves the user pending", %{conn: conn} do
+    target_user = user_fixture(%{status: :pending, roles: [:member]})
+
+    {:ok, view, _html} = live(conn, "/admin/admins")
+    render_async(view)
+
+    view
+    |> element("#reject-user-#{target_user.id}")
+    |> render_click()
+
+    view
+    |> form("form[phx-submit=\"reject\"]", %{"reason" => "   "})
+    |> render_submit()
+
+    assert TestApp.Repo.reload!(target_user).status == :pending
+
+    assert TestApp.Repo.all(
+             from(c in Blank.Accounts.UserStatusChange, where: c.user_id == ^target_user.id)
+           ) == []
+
+    assert has_element?(view, "#reject-modal")
+    assert render(view) =~ "A reason is required to reject a user."
+  end
+
+  test "with the status filter set to pending, only pending users are shown", %{conn: conn} do
+    pending_user =
+      user_fixture(%{status: :pending, roles: [:member], email: "pending-filter@example.com"})
+
+    active_user =
+      user_fixture(%{status: :active, roles: [:member], email: "active-filter@example.com"})
+
+    {:ok, view, _html} = live(conn, "/admin/admins")
+    render_async(view)
+
+    render_click(view, "toggle-search")
+
+    assert has_element?(view, "#user-table-filter select[name='filters[1][value]']")
+
+    render_change(view, "update-filter", %{
+      "filters" => %{"0" => %{"field" => "status", "op" => "==", "value" => "pending"}}
+    })
+
+    html = render_async(view)
+
+    assert html =~ pending_user.email
+    refute html =~ active_user.email
+  end
+
+  defp latest_status_audit_log do
+    TestApp.Repo.one!(
+      from(a in Blank.Audit.AuditLog,
+        where: a.action == "accounts.status_changed",
+        order_by: [desc: :inserted_at, desc: :id],
+        limit: 1
+      )
+    )
+  end
+
   defp assert_flash_info(view, expected_message) do
     html = render(view)
     assert html =~ expected_message

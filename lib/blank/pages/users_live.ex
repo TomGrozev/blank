@@ -16,7 +16,7 @@ defmodule Blank.Pages.UsersLive do
   @impl true
   def mount(params, session, socket) do
     {:ok, socket} = super(params, session, socket)
-    socket = assign(socket, :deactivating_user, nil)
+    socket = assign(socket, deactivating_user: nil, rejecting_user: nil)
 
     if can_edit_users?(socket) do
       {:ok, socket}
@@ -54,8 +54,45 @@ defmodule Blank.Pages.UsersLive do
             </:actions>
           </.simple_form>
         </.modal>
+        <.modal
+          :if={@rejecting_user}
+          id="reject-modal"
+          show
+          on_cancel={JS.push("close-reject")}
+        >
+          <h2>Reject {@rejecting_user.email}</h2>
+          <p>
+            This user cannot sign in until an admin reactivates them.
+          </p>
+          <.simple_form for={%{}} phx-submit="reject">
+            <.input type="textarea" name="reason" value="" label="Reason" required />
+            <:actions>
+              <.button type="submit">Reject</.button>
+            </:actions>
+          </.simple_form>
+        </.modal>
       </:dialogs>
       <:row_actions :let={{_id, item}}>
+        <button
+          :if={item.status == :pending}
+          type="button"
+          id={"approve-user-#{item.id}"}
+          phx-click="approve"
+          phx-value-id={item.id}
+          class="text-primary/80 hover:text-primary"
+        >
+          Approve
+        </button>
+        <button
+          :if={item.status == :pending}
+          type="button"
+          id={"reject-user-#{item.id}"}
+          phx-click="open-reject"
+          phx-value-id={item.id}
+          class="text-error hover:text-error/70"
+        >
+          Reject
+        </button>
         <button
           :if={item.status == :active}
           type="button"
@@ -188,6 +225,50 @@ defmodule Blank.Pages.UsersLive do
     end
   end
 
+  def handle_event("open-reject", %{"id" => id}, socket) do
+    if can_edit_users?(socket) do
+      case Blank.Accounts.get_user(id) do
+        nil -> {:noreply, socket}
+        user -> {:noreply, assign(socket, :rejecting_user, user)}
+      end
+    else
+      {:noreply, deny_user_edit(socket)}
+    end
+  end
+
+  def handle_event("close-reject", _params, socket) do
+    if can_edit_users?(socket) do
+      {:noreply, assign(socket, :rejecting_user, nil)}
+    else
+      {:noreply, deny_user_edit(socket)}
+    end
+  end
+
+  def handle_event("reject", %{"reason" => reason}, socket) do
+    if can_edit_users?(socket) do
+      reason = String.trim(reason || "")
+
+      if reason == "" do
+        {:noreply, put_flash(socket, :error, "A reason is required to reject a user.")}
+      else
+        reject_user(socket, reason)
+      end
+    else
+      {:noreply, deny_user_edit(socket)}
+    end
+  end
+
+  def handle_event("approve", %{"id" => id}, socket) do
+    if can_edit_users?(socket) do
+      case Blank.Accounts.get_user(id) do
+        nil -> {:noreply, socket}
+        user -> approve_user(socket, user)
+      end
+    else
+      {:noreply, deny_user_edit(socket)}
+    end
+  end
+
   def handle_event(event, params, socket), do: super(event, params, socket)
 
   defp update_user_roles(socket, roles) do
@@ -252,6 +333,47 @@ defmodule Blank.Pages.UsersLive do
 
       {:error, _reason} ->
         {:noreply, put_flash(socket, :error, "Failed to reactivate the user.")}
+    end
+  end
+
+  defp reject_user(%{assigns: %{rejecting_user: nil}} = socket, _reason) do
+    {:noreply, put_flash(socket, :error, "Open a user before rejecting.")}
+  end
+
+  defp reject_user(socket, reason) do
+    case Blank.Accounts.change_status(
+           socket.assigns.rejecting_user,
+           :rejected,
+           socket.assigns.audit_context,
+           reason
+         ) do
+      {:ok, updated_user} ->
+        socket
+        |> assign(:rejecting_user, nil)
+        |> stream_insert(:items, updated_user)
+        |> put_flash(:info, "User rejected successfully")
+        |> then(&{:noreply, &1})
+
+      {:error, _reason} ->
+        {:noreply, put_flash(socket, :error, "Failed to reject the user.")}
+    end
+  end
+
+  defp approve_user(socket, user) do
+    case Blank.Accounts.change_status(
+           user,
+           :active,
+           socket.assigns.audit_context,
+           nil
+         ) do
+      {:ok, updated_user} ->
+        socket
+        |> stream_insert(:items, updated_user)
+        |> put_flash(:info, "User approved successfully")
+        |> then(&{:noreply, &1})
+
+      {:error, _reason} ->
+        {:noreply, put_flash(socket, :error, "Failed to approve the user.")}
     end
   end
 

@@ -39,6 +39,12 @@ defmodule Blank.Application do
       config :blank, :identity, external_id_claim: %{google: "external_id"}
   """
 
+  @new_users_usage """
+  The :new_users key must be :automatic or :approval:
+
+      config :blank, new_users: :approval
+  """
+
   @doc """
   Starts the blank application
   """
@@ -50,6 +56,7 @@ defmodule Blank.Application do
     validate_authorization_config!()
     validate_access_filter!()
     validate_identity_config!()
+    validate_new_users_config!()
 
     children = [
       # {DynamicSupervisor, name: Blank.DynamicSupervisor, strategy: :one_for_one},
@@ -95,6 +102,22 @@ defmodule Blank.Application do
                 usage: @access_filter_usage <> "\n" <> reason
               )
     end
+  end
+
+  defp validate_new_users_config! do
+    value = Blank.Config.new_users()
+
+    unless value in [:automatic, :approval] do
+      raise InvalidConfigError.from_app_env(
+              caller: :new_users,
+              module: Blank.Config,
+              key: :new_users,
+              value: value,
+              usage: @new_users_usage
+            )
+    end
+
+    :ok
   end
 
   defp validate_ueberauth_config! do
