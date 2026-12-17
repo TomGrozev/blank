@@ -151,6 +151,21 @@ The filter is checked at every IdP sign-in, for new and existing users alike. A 
 
 Two kinds of users skip the filter: local email/password users, and users who hold `:system_admin` after the role mapper runs. The `:system_admin` skip exists so that a bad filter cannot lock every admin out of the panel at once.
 
+### New-User Policy
+
+The `new_users` policy decides what happens at the first IdP sign-in that passes the access filter:
+
+```elixir
+config :blank, new_users: :automatic
+```
+
+| Mode | First sign-in behaviour |
+|---|---|
+| `:automatic` (default) | The sign-in creates an active user and signs them in, as before. |
+| `:approval` | The sign-in creates a pending user. No session starts and the user sees the request-sent page at the `<blank_auth prefix>/status` route. |
+
+In `:approval` mode there is no request form and no notification: the pending user waits until an Admin acts on the Users page. Approval grants the roles from the role mapper, or `[:member]` when no mapper is set. The policy affects only the first IdP sign-in. An existing user signs in under the status rules described in [Account Status](#account-status), whatever the policy says.
+
 ## The Unified User Model
 
 Every identity that logs into Blank — whether through email/password or through an IdP — is a row in `blank_users`. The table fields reveal which kind of identity each row represents:
@@ -236,9 +251,9 @@ Every User has a `status`: `:pending`, `:active`, `:rejected` or `:deactivated`.
 
 Rejecting and deactivating require a reason. The user row, a row in `blank_user_status_changes` (from-status, to-status, reason, acting admin, time) and an `accounts.status_changed` audit event are written in one transaction. When a user leaves `:active`, Blank broadcasts a disconnect on each of their live sockets and deletes all their session tokens, so open sessions end at once.
 
-New users start as `:active`, and a user row written before the status column existed reads as `:active` too: the SQL migration backfills with a column default, and the custom type loads a missing value as `:active` for the schemaless Arango store.
+The policy from `config :blank, new_users:` decides how a first IdP sign-in starts. With `:automatic`, the default, the new user starts as `:active` and signs in at once. With `:approval`, the new user starts as `:pending` and waits for an Admin (see the [New-User Policy](#new-user-policy) section). Users created through local signup, the bootstrap task or the admin UI always start as `:active` and are never `:pending`. A user row written before the status column existed reads as `:active` too: the SQL migration backfills with a column default, and the custom type loads a missing value as `:active` for the schemaless Arango store.
 
-The Users page lists each user's status and has a status filter. An active user has a Deactivate action that asks for a reason and ends their sessions, so they can no longer sign in. A deactivated or rejected user has a Reactivate action that restores sign-in.
+The Users page lists each user's status and has a status filter that includes Pending. An active user has a Deactivate action that asks for a reason and ends their sessions, so they can no longer sign in. A pending user has an Approve action and a Reject action that asks for a reason; approving makes them active and grants the role mapper's roles, or `[:member]` when no mapper is set. A rejected user sees the rejection reason at their next sign-in. A deactivated or rejected user has a Reactivate action that restores sign-in.
 
 ## Session Management
 

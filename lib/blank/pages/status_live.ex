@@ -18,8 +18,8 @@ defmodule Blank.Pages.StatusLive do
       email={@user.email}
     >
       <p>
-        Your account is waiting for an admin to approve it. You can sign in again once it
-        is approved. No action is needed from you right now.
+        Your request has been sent. Your account is waiting for an admin to approve it.
+        You can sign in again once it is approved. No action is needed from you right now.
       </p>
       <:footer>
         <a href={@log_in_path} class="btn btn-primary mt-4 w-full">Back to sign in</a>

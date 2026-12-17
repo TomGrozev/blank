@@ -268,6 +268,26 @@ defmodule Blank.ConfigTest do
     end
   end
 
+  describe "new_users/0" do
+    test "returns :automatic when unset" do
+      original = Application.get_env(:blank, :new_users)
+      on_exit(fn -> restore_env(:new_users, original) end)
+
+      Application.delete_env(:blank, :new_users)
+
+      assert Config.new_users() == :automatic
+    end
+
+    test "with a config change made after boot returns the new mode" do
+      original = Application.get_env(:blank, :new_users)
+      on_exit(fn -> restore_env(:new_users, original) end)
+
+      Application.put_env(:blank, :new_users, :approval)
+
+      assert Config.new_users() == :approval
+    end
+  end
+
   describe "repo/0" do
     test "returns the configured repo" do
       assert Config.repo() == TestApp.Repo

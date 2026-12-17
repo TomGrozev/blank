@@ -11,6 +11,7 @@ defmodule Blank.Pages.StatusLiveTest do
 
       {:ok, _view, html} = conn |> with_status_user(user) |> live("/auth/status")
 
+      assert html =~ "Your request has been sent."
       assert html =~ "Awaiting review"
       assert html =~ "waiting for an admin to approve it"
       refute html =~ "Access refused"
