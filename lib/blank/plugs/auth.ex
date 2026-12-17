@@ -180,16 +180,33 @@ defmodule Blank.Plugs.Auth do
   end
 
   # An admin goes to the saved return path, else the admin panel. A non-admin
-  # ignores the return path because it may point into the gated admin scope.
+  # ignores a return path into the gated admin scope, but follows one into a
+  # blank_authenticated block, which admits any signed-in user.
   defp log_in_landing_path(conn, user, return_to) do
     router = conn.private.phoenix_router
 
-    if Blank.Authorization.admin?(user) do
-      return_to || router.__blank_prefix__()
-    else
-      non_admin_landing_path(router)
+    cond do
+      Blank.Authorization.admin?(user) ->
+        return_to || router.__blank_prefix__()
+
+      authenticated_return?(router, return_to) ->
+        return_to
+
+      true ->
+        non_admin_landing_path(router)
     end
   end
+
+  defp authenticated_return?(router, return_to) when is_binary(return_to) do
+    if function_exported?(router, :__blank_authenticated_prefix__, 0) do
+      prefix = router.__blank_authenticated_prefix__()
+      return_to == prefix or String.starts_with?(return_to, prefix <> "/")
+    else
+      false
+    end
+  end
+
+  defp authenticated_return?(_router, _return_to), do: false
 
   defp maybe_write_remember_me_cookie(conn, token, %{"remember_me" => "true"}) do
     put_resp_cookie(conn, @remember_me_cookie, token, @remember_me_options)
