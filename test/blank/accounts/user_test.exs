@@ -178,6 +178,96 @@ defmodule Blank.Accounts.UserTest do
     end
   end
 
+  # ── ueberauth_changeset/2 ──
+
+  describe "ueberauth_changeset/2" do
+    test "with an external_id attribute, casts it" do
+      changeset =
+        User.ueberauth_changeset(%User{}, %{
+          email: @valid_email,
+          provider: "google",
+          external_uid: "uid-1",
+          external_id: "EXT-1"
+        })
+
+      assert changeset.valid?
+      assert Ecto.Changeset.get_change(changeset, :external_id) == "EXT-1"
+    end
+
+    test "with a missing external_id is valid" do
+      changeset =
+        User.ueberauth_changeset(%User{}, %{
+          email: @valid_email,
+          provider: "google",
+          external_uid: "uid-1"
+        })
+
+      assert changeset.valid?
+      assert Ecto.Changeset.get_change(changeset, :external_id) == nil
+    end
+
+    test "with a duplicate external_id returns a unique constraint error" do
+      _user = user_fixture(%{external_id: "EXT-1"})
+
+      changeset =
+        User.ueberauth_changeset(%User{}, %{
+          email: "other@example.com",
+          provider: "github",
+          external_uid: "uid-2",
+          external_id: "EXT-1"
+        })
+
+      assert {:error, changeset} = TestApp.Repo.insert(changeset)
+      assert errors_on(changeset)[:external_id]
+    end
+  end
+
+  # ── external_id_changeset/2 ──
+
+  describe "external_id_changeset/2" do
+    test "with surrounding whitespace, trims the value" do
+      user = user_fixture()
+      changeset = User.external_id_changeset(user, %{external_id: "  EXT-100  "})
+
+      assert Ecto.Changeset.get_change(changeset, :external_id) == "EXT-100"
+    end
+
+    test "with a blank string, turns it into nil" do
+      user = user_fixture(%{external_id: "EXT-100"})
+      changeset = User.external_id_changeset(user, %{external_id: "   "})
+
+      assert Ecto.Changeset.get_change(changeset, :external_id) == nil
+      assert {:ok, updated_user} = TestApp.Repo.update(changeset)
+      assert updated_user.external_id == nil
+    end
+
+    test "with nil clears the stored value" do
+      user = user_fixture(%{external_id: "EXT-100"})
+      changeset = User.external_id_changeset(user, %{external_id: nil})
+
+      assert Ecto.Changeset.get_change(changeset, :external_id) == nil
+      assert {:ok, updated_user} = TestApp.Repo.update(changeset)
+      assert updated_user.external_id == nil
+    end
+
+    test "with more than 255 characters, returns an error" do
+      user = user_fixture()
+      changeset = User.external_id_changeset(user, %{external_id: String.duplicate("a", 256)})
+
+      refute changeset.valid?
+      assert errors_on(changeset)[:external_id]
+    end
+
+    test "with a duplicate external_id returns a unique constraint error" do
+      _user = user_fixture(%{external_id: "EXT-100"})
+      user = user_fixture()
+      changeset = User.external_id_changeset(user, %{external_id: "EXT-100"})
+
+      assert {:error, changeset} = TestApp.Repo.update(changeset)
+      assert errors_on(changeset)[:external_id]
+    end
+  end
+
   # ── roles field ──
 
   describe "roles field" do
