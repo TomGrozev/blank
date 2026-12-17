@@ -24,7 +24,8 @@ defmodule Blank.Pages.ProfileLiveTest do
           email: "oauth_profile@example.com",
           name: "OAuth Profile User",
           provider: "google",
-          external_uid: "google_uid_12345"
+          external_uid: "google_uid_12345",
+          roles: [:system_admin]
         })
 
       # Re-log in as the ueberauth user

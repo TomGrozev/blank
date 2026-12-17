@@ -148,7 +148,7 @@ defmodule Blank.Controllers.UeberauthCallbackControllerAccessFilterTest do
       end)
     end
 
-    test "with a claim value differing only in case, returns the admin redirect and signs in" do
+    test "with a claim value differing only in case, signs in" do
       with_access_filter([groups: ["staff"]], fn ->
         auth =
           ueberauth_auth(
@@ -161,7 +161,7 @@ defmodule Blank.Controllers.UeberauthCallbackControllerAccessFilterTest do
           build_ueberauth_conn(%{ueberauth_auth: auth})
           |> UeberauthCallbackController.callback(%{"provider" => "google"})
 
-        assert redirected_to(conn) == "/admin"
+        assert redirected_to(conn) == "/auth/no_access"
         assert get_session(conn, :user_token)
 
         user = Accounts.get_user_by_provider_and_uid(:google, "uid_case_1")
@@ -169,7 +169,7 @@ defmodule Blank.Controllers.UeberauthCallbackControllerAccessFilterTest do
       end)
     end
 
-    test "with an empty filter, returns the admin redirect and signs in despite failing claims" do
+    test "with an empty filter, signs in despite failing claims" do
       with_access_filter([], fn ->
         auth =
           ueberauth_auth(
@@ -182,7 +182,7 @@ defmodule Blank.Controllers.UeberauthCallbackControllerAccessFilterTest do
           build_ueberauth_conn(%{ueberauth_auth: auth})
           |> UeberauthCallbackController.callback(%{"provider" => "google"})
 
-        assert redirected_to(conn) == "/admin"
+        assert redirected_to(conn) == "/auth/no_access"
         assert get_session(conn, :user_token)
 
         user = Accounts.get_user_by_provider_and_uid(:google, "uid_empty_filter_1")
@@ -259,7 +259,7 @@ defmodule Blank.Controllers.UeberauthCallbackControllerAccessFilterTest do
       end)
     end
 
-    test "with claims in a plain map raw_info, returns the admin redirect" do
+    test "with claims in a plain map raw_info, signs in" do
       with_access_filter([groups: ["staff"]], fn ->
         auth =
           ueberauth_auth(
@@ -272,12 +272,12 @@ defmodule Blank.Controllers.UeberauthCallbackControllerAccessFilterTest do
           build_ueberauth_conn(%{ueberauth_auth: auth})
           |> UeberauthCallbackController.callback(%{"provider" => "google"})
 
-        assert redirected_to(conn) == "/admin"
+        assert redirected_to(conn) == "/auth/no_access"
         assert get_session(conn, :user_token)
       end)
     end
 
-    test "with claims in the OIDCC claims field, returns the admin redirect" do
+    test "with claims in the OIDCC claims field, signs in" do
       with_access_filter([groups: ["staff"]], fn ->
         auth =
           ueberauth_auth(
@@ -295,7 +295,7 @@ defmodule Blank.Controllers.UeberauthCallbackControllerAccessFilterTest do
           build_ueberauth_conn(%{ueberauth_auth: auth, _provider: "oidcc"})
           |> UeberauthCallbackController.callback(%{"provider" => "oidcc"})
 
-        assert redirected_to(conn) == "/admin"
+        assert redirected_to(conn) == "/auth/no_access"
         assert get_session(conn, :user_token)
       end)
     end

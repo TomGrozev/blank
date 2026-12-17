@@ -50,20 +50,24 @@ defmodule Blank.Plugs.AuthorizeTest do
       user = user_fixture(%{roles: [:member]})
 
       conn = log_in_user(conn, user)
-      conn = get(conn, "/admin/authorize_test")
 
-      assert conn.status == 403
-      assert conn.resp_body == "Forbidden"
+      with_admin_roles([:member], fn ->
+        conn = get(conn, "/admin/authorize_test")
+
+        assert conn.status == 403
+        assert conn.resp_body == "Forbidden"
+      end)
     end
 
-    test "halts with 403 for user with no roles", %{conn: conn} do
+    test "redirects a user with no roles to the landing path with the gate flash", %{conn: conn} do
       user = user_fixture(%{roles: []})
 
       conn = log_in_user(conn, user)
       conn = get(conn, "/admin/authorize_test")
 
-      assert conn.status == 403
-      assert conn.resp_body == "Forbidden"
+      assert redirected_to(conn) == "/auth/no_access"
+
+      assert get_flash(conn)["error"] == "You do not have access to the admin panel."
     end
 
     test "halts with 403 when no current_user in assigns", %{conn: conn} do
@@ -105,10 +109,13 @@ defmodule Blank.Plugs.AuthorizeTest do
       user = user_fixture(%{roles: [:member]})
 
       conn = log_in_user(conn, user)
-      conn = post(conn, "/admin/authorize_test")
 
-      assert conn.status == 403
-      assert conn.resp_body == "Forbidden"
+      with_admin_roles([:member], fn ->
+        conn = post(conn, "/admin/authorize_test")
+
+        assert conn.status == 403
+        assert conn.resp_body == "Forbidden"
+      end)
     end
   end
 
@@ -177,6 +184,22 @@ defmodule Blank.Plugs.AuthorizeTest do
 
       result = Authorize.call(conn, opts)
       refute result.halted
+    end
+  end
+
+  defp with_admin_roles(roles, fun) do
+    original = Application.get_env(:blank, :authorization, [])
+
+    Application.put_env(
+      :blank,
+      :authorization,
+      Keyword.put(original, :admin_roles, roles)
+    )
+
+    try do
+      fun.()
+    after
+      Application.put_env(:blank, :authorization, original)
     end
   end
 end

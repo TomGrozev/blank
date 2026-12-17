@@ -565,8 +565,7 @@ defmodule Blank.Components do
                   {val}
                 </option>
               </select>
-              of <span class="font-medium">{@meta.total_count}</span>
-              results
+              of <span class="font-medium">{@meta.total_count}</span> results
             </p>
           </div>
           <div>

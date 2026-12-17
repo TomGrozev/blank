@@ -108,6 +108,8 @@ defmodule Blank.Plugs.Auth do
   @remember_me_cookie "_blank_user_remember_me"
   @remember_me_options [sign: true, max_age: @max_age, same_site: "Lax"]
 
+  @admin_access_denied "You do not have access to the admin panel."
+
   @doc """
   Logs the user in.
 
@@ -174,7 +176,19 @@ defmodule Blank.Plugs.Auth do
     |> renew_session()
     |> put_token_in_session(token)
     |> maybe_write_remember_me_cookie(token, params)
-    |> redirect(to: return_to || signed_in_path(conn))
+    |> redirect(to: log_in_landing_path(conn, user, return_to))
+  end
+
+  # An admin goes to the saved return path, else the admin panel. A non-admin
+  # ignores the return path because it may point into the gated admin scope.
+  defp log_in_landing_path(conn, user, return_to) do
+    router = conn.private.phoenix_router
+
+    if Blank.Authorization.admin?(user) do
+      return_to || router.__blank_prefix__()
+    else
+      non_admin_landing_path(router)
+    end
   end
 
   defp maybe_write_remember_me_cookie(conn, token, %{"remember_me" => "true"}) do
@@ -320,6 +334,11 @@ defmodule Blank.Plugs.Auth do
       on user_token.
       Redirects to login page if there's no logged user.
 
+    * `:ensure_admin` - Authenticates the user from the session and halts with
+      a redirect unless the user holds an admin role. The redirect goes to the
+      non-admin landing path from `Blank.Config.non_admin_home/0`, else the
+      no-access page.
+
     * `:redirect_if_user_is_authenticated` - Authenticates the user from the session.
       Redirects to signed_in_path if there's a logged user.
 
@@ -345,6 +364,8 @@ defmodule Blank.Plugs.Auth do
           {:cont, Phoenix.LiveView.Socket.t()}
   @spec on_mount(:ensure_authenticated, map(), map(), Phoenix.LiveView.Socket.t()) ::
           {:cont, Phoenix.LiveView.Socket.t()} | {:halt, Phoenix.LiveView.Socket.t()}
+  @spec on_mount(:ensure_admin, map(), map(), Phoenix.LiveView.Socket.t()) ::
+          {:cont, Phoenix.LiveView.Socket.t()} | {:halt, Phoenix.LiveView.Socket.t()}
   @spec on_mount(:redirect_if_user_is_authenticated, map(), map(), Phoenix.LiveView.Socket.t()) ::
           {:cont, Phoenix.LiveView.Socket.t()} | {:halt, Phoenix.LiveView.Socket.t()}
   def on_mount(:mount_current_user, _params, session, socket) do
@@ -362,6 +383,19 @@ defmodule Blank.Plugs.Auth do
         socket
         |> Phoenix.LiveView.put_flash(:error, "You must log in to access this page.")
         |> Phoenix.LiveView.redirect(to: Path.join(auth_prefix, "log_in"))
+
+      {:halt, socket}
+    end
+  end
+
+  def on_mount(:ensure_admin, _params, _session, socket) do
+    if Blank.Authorization.admin?(socket.assigns[:current_user]) do
+      {:cont, socket}
+    else
+      socket =
+        socket
+        |> Phoenix.LiveView.put_flash(:error, @admin_access_denied)
+        |> Phoenix.LiveView.redirect(to: non_admin_landing_path(socket.router))
 
       {:halt, socket}
     end
@@ -446,11 +480,48 @@ defmodule Blank.Plugs.Auth do
     |> put_session(:live_socket_id, "users_sessions:#{Base.url_encode64(token)}")
   end
 
+  @doc """
+  Used for routes that require an admin role.
+
+  A user without a role from `Blank.Config.admin_roles/0` is redirected to the
+  non-admin landing path with an error flash. Placed after
+  `require_authenticated_user/2` on the gated scope.
+  """
+  @spec require_admin(Plug.Conn.t(), keyword()) :: Plug.Conn.t()
+  def require_admin(conn, _opts) do
+    if Blank.Authorization.admin?(conn.assigns[:current_user]) do
+      conn
+    else
+      conn
+      |> put_flash(:error, @admin_access_denied)
+      |> redirect(to: non_admin_landing_path(conn.private.phoenix_router))
+      |> halt()
+    end
+  end
+
   defp maybe_store_return_to(%{method: "GET"} = conn) do
     put_session(conn, :user_return_to, current_path(conn))
   end
 
   defp maybe_store_return_to(conn), do: conn
 
-  defp signed_in_path(conn), do: conn.private.phoenix_router.__blank_prefix__()
+  defp signed_in_path(%Plug.Conn{} = conn) do
+    signed_in_path(conn.assigns[:current_user], conn.private.phoenix_router)
+  end
+
+  defp signed_in_path(%Phoenix.LiveView.Socket{} = socket) do
+    signed_in_path(socket.assigns[:current_user], socket.router)
+  end
+
+  defp signed_in_path(user, router) do
+    if Blank.Authorization.admin?(user) do
+      router.__blank_prefix__()
+    else
+      non_admin_landing_path(router)
+    end
+  end
+
+  defp non_admin_landing_path(router) do
+    Blank.Config.non_admin_home() || Path.join(router.__blank_auth_prefix__(), "/no_access")
+  end
 end

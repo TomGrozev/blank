@@ -165,6 +165,22 @@ defmodule Blank.RouterTest do
                  _opts = []
                )
     end
+
+    test "defines the no-access route" do
+      assert %{
+               phoenix_live_view: {Blank.Pages.NoAccessLive, :no_access, _params, _extra},
+               pipe_through: pipe_through
+             } =
+               Phoenix.Router.route_info(
+                 TestAppWeb.Router,
+                 "GET",
+                 "/auth/no_access",
+                 _opts = []
+               )
+
+      assert pipe_through == [:blank_browser]
+      refute :redirect_if_user_is_authenticated in pipe_through
+    end
   end
 
   describe "pipeline setup" do
@@ -208,6 +224,26 @@ defmodule Blank.RouterTest do
         assert :blank_browser in pipe_through
       end
     end
+
+    test "every admin route pipes through require_admin" do
+      routes = [
+        {"GET", "/admin"},
+        {"GET", "/admin/profile"},
+        {"GET", "/admin/settings"},
+        {"GET", "/admin/audit"},
+        {"GET", "/admin/download"},
+        {"GET", "/admin/qrcode"},
+        {"GET", "/admin/admins"},
+        {"GET", "/admin/posts"}
+      ]
+
+      for {method, path} <- routes do
+        assert %{pipe_through: pipe_through} =
+                 Phoenix.Router.route_info(TestAppWeb.Router, method, path, _opts = [])
+
+        assert :require_admin in pipe_through
+      end
+    end
   end
 
   describe "__options__/2" do
@@ -240,6 +276,17 @@ defmodule Blank.RouterTest do
 
       assert Blank.Nav in on_mount
       assert Blank.Audit.Context in on_mount
+    end
+
+    test "places ensure_admin after ensure_authenticated and before Audit.Context" do
+      {_session_name, session_opts} = Blank.Router.__options__([], TestAppWeb.Router)
+      on_mount = session_opts[:on_mount]
+
+      assert Enum.find_index(on_mount, &(&1 == {Blank.Plugs.Auth, :ensure_authenticated})) <
+               Enum.find_index(on_mount, &(&1 == {Blank.Plugs.Auth, :ensure_admin}))
+
+      assert Enum.find_index(on_mount, &(&1 == {Blank.Plugs.Auth, :ensure_admin})) <
+               Enum.find_index(on_mount, &(&1 == Blank.Audit.Context))
     end
 
     test "merges custom on_mount hooks with defaults" do

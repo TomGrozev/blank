@@ -85,6 +85,40 @@ defmodule Blank.AuthorizationTest do
     end
   end
 
+  describe "admin?/1" do
+    test "returns true for a user with the default admin role" do
+      user = %Blank.Accounts.User{roles: [:system_admin]}
+
+      assert Authorization.admin?(user) == true
+    end
+
+    test "returns false for a user with only the member role" do
+      user = %Blank.Accounts.User{roles: [:member]}
+
+      assert Authorization.admin?(user) == false
+    end
+
+    test "returns false for a user with no roles" do
+      user = %Blank.Accounts.User{roles: []}
+
+      assert Authorization.admin?(user) == false
+    end
+
+    test "returns false for a nil user" do
+      refute Authorization.admin?(nil)
+    end
+
+    test "with admin_roles configured, uses the configured roles" do
+      original_config = Application.get_env(:blank, :authorization)
+      on_exit(fn -> Application.put_env(:blank, :authorization, original_config) end)
+
+      Application.put_env(:blank, :authorization, admin_roles: [:member])
+
+      assert Authorization.admin?(%Blank.Accounts.User{roles: [:member]}) == true
+      assert Authorization.admin?(%Blank.Accounts.User{roles: [:system_admin]}) == false
+    end
+  end
+
   describe "__using__/1" do
     test "sets @blank_resource_type module attribute" do
       defmodule TestResourceModule do
