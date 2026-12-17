@@ -222,6 +222,7 @@ defmodule Blank.MixProject do
       "guides/howtos/Custom Stats.md",
       "guides/howtos/Audit Logging.md",
       "guides/howtos/Routing.md",
+      "guides/howtos/AD FS.md",
       "guides/howtos/Import.md",
       # Other
       "CHANGELOG.md"

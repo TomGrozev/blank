@@ -102,6 +102,17 @@ defmodule Blank.AuthFlowTest do
     fun.()
   end
 
+  # ── Ueberauth callback route ──
+
+  describe "blank_auth/2" do
+    test "with a form_post callback and no CSRF token, routes to the callback controller", %{
+      conn: conn
+    } do
+      conn = post(conn, "/auth/google/callback", %{"code" => "code", "state" => "state"})
+      assert conn.status in [302, 303]
+    end
+  end
+
   # ── SessionController.create/2 ──
 
   describe "SessionController.create/2" do

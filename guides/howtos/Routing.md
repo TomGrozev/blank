@@ -18,7 +18,7 @@ The macros produce these routes (paths shown with the prefixes `/auth`, `/admin`
 | Macro | Route | Purpose |
 |-------|-------|---------|
 | `blank_auth` | `/auth/log_in` (GET and POST) | Sign-in page and session creation |
-| `blank_auth` | `/auth/:provider`, `/auth/:provider/callback` | Ueberauth request and callback |
+| `blank_auth` | `/auth/:provider` (GET), `/auth/:provider/callback` (GET and POST) | Ueberauth request and callback |
 | `blank_auth` | `/auth/log_out` (DELETE) | Sign-out |
 | `blank_auth` | `/auth/no_access` (GET) | No-access page shown to non-admins when `non_admin_home` is unset |
 | `blank_admin` | `/admin` | Dashboard (home page) |
@@ -67,7 +67,7 @@ Each product route maps to a `live_action` on your `ProductsLive` module: `:inde
 | `/log_in` | `Blank.Pages.LoginLive` | Sign-in page (email/password or ueberauth) |
 | `/log_in` (POST) | `Blank.Controllers.SessionController` | Session creation |
 | `/:provider` | `Ueberauth` | OAuth provider request |
-| `/:provider/callback` | `Blank.Controllers.UeberauthCallbackController` | OAuth callback |
+| `/:provider/callback` (GET and POST) | `Blank.Controllers.UeberauthCallbackController` | OAuth callback |
 | `/log_out` (DELETE) | `Blank.Controllers.SessionController` | Session destruction |
 
 A signed-out user who opens a page under `blank_admin` is redirected to the login page at this prefix. The prefix also holds `/no_access`, the page a signed-in non-admin sees when `non_admin_home` is unset (see [Where non-admins land](#where-non-admins-land)).
