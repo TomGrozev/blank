@@ -103,6 +103,20 @@ defmodule Blank.Components.AuditLogComponent do
     Map.get(log.params, to_string(key), Map.get(log.params, key, default))
   end
 
+  defp format_params(params) when map_size(params) == 0, do: ""
+
+  defp format_params(params) do
+    details =
+      params
+      |> Enum.sort_by(fn {key, _value} -> to_string(key) end)
+      |> Enum.map_join(", ", fn {key, value} -> "#{key}: #{format_param(value)}" end)
+
+    " (#{details})"
+  end
+
+  defp format_param(value) when is_binary(value), do: value
+  defp format_param(value), do: inspect(value)
+
   @doc false
   @spec audit_text(AuditLog.t(), String.t(), map(), String.t() | nil) :: String.t()
   def audit_text(log, prefix, schema_links, type \\ nil)
@@ -246,15 +260,10 @@ defmodule Blank.Components.AuditLogComponent do
     identified_text("deleted all #{Phoenix.Naming.humanize(type)}", log, prefix, schema_links)
   end
 
-  def audit_text(%{action: "*." <> sub_action = full_action}, _, _, type) do
-    action =
-      if is_nil(type) do
-        full_action
-      else
-        "#{type}.#{sub_action}"
-      end
-
-    raise ArgumentError, "invalid action supplied: #{action}"
+  def audit_text(%{action: "*." <> sub_action} = log, prefix, schema_links, type) do
+    action = if is_nil(type), do: "*." <> sub_action, else: "#{type}.#{sub_action}"
+    text = "performed #{action}#{format_params(log.params)}"
+    identified_text(text, log, prefix, schema_links)
   end
 
   def audit_text(%{action: action} = log, prefix, schema_links, _type) do
