@@ -37,6 +37,7 @@
 
 ### Fixed
 
+- The sign-in page, admin layout and page title now name the host application instead of `Blank`: `Sign in to <app>`, `<app> Admin`, and the title fallback read a new `config :blank, app_name:` key. When unset, the name is derived from the configured endpoint or repo module, so `ChathamsWeb.Endpoint` gives `Chathams`.
 - A DateTime field with an empty value renders an empty display instead of crashing the list or show page.
 - Unknown audit actions such as `app.scan_posted` render a readable label with their params instead of raising and taking down the audit page; known actions keep their existing wording.
 - The new and edit forms build a fresh form on each action, so editing another item or following New no longer shows the previous item's values, and a validation error still keeps the typed values.

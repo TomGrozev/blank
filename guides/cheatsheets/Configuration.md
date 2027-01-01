@@ -8,6 +8,7 @@ Blank uses several config namespaces. This page is the complete reference for ev
 |---|---|---|---|
 | `:endpoint` | `module()` | — (required) | Your Phoenix Endpoint module. |
 | `:repo` | `module()` | — (required) | Your Ecto Repo module. |
+| `:app_name` | `String.t()` | humanised name derived from the endpoint or repo module | Name shown on the sign-in page (`Sign in to <app_name>`), the admin layout (`<app_name> Admin`) and the page title fallback. When unset, the module namespace is humanised, so `ChathamsWeb.Endpoint` or `Chathams.Repo` gives `Chathams` and `MyAppWeb.Endpoint` gives `My app`. |
 | `:use_local_timezone` | `boolean()` | `false` | Display timestamps in the browser's timezone instead of UTC. |
 | `:additional_exporters` | `[module()]` | `[]` | Custom exporter modules to appear in the export dropdown. Each must implement the `Blank.Exporter` behaviour. |
 | `:access_filter` | `[{atom() \| String.t(), [String.t()]}]` | `[]` | IdP sign-in gate: each condition is a claim name with a list of accepted values, and all conditions must match for sign-in to proceed. See below. |

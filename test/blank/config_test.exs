@@ -312,6 +312,26 @@ defmodule Blank.ConfigTest do
     end
   end
 
+  describe "app_name/0" do
+    test "with the key unset derives a humanised name from the endpoint or repo module" do
+      original = Application.get_env(:blank, :app_name)
+      on_exit(fn -> restore_env(:app_name, original) end)
+
+      Application.delete_env(:blank, :app_name)
+
+      assert Config.app_name() == "Test app"
+    end
+
+    test "with the key set returns the configured name" do
+      original = Application.get_env(:blank, :app_name)
+      on_exit(fn -> restore_env(:app_name, original) end)
+
+      Application.put_env(:blank, :app_name, "Chathams")
+
+      assert Config.app_name() == "Chathams"
+    end
+  end
+
   defp restore_env(key, nil), do: Application.delete_env(:blank, key)
   defp restore_env(key, value), do: Application.put_env(:blank, key, value)
 end
