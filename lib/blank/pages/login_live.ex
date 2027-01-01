@@ -12,7 +12,7 @@ defmodule Blank.Pages.LoginLive do
       <div class="sm:mx-auto sm:w-full sm:max-w-md">
         <.logo class="mx-auto h-10 w-auto" />
         <h2 class="mt-6 text-center text-2xl font-bold leading-9 tracking-tight">
-          Sign in to Blank admin
+          Sign in to {Blank.Config.app_name()}
         </h2>
       </div>
 

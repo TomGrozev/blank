@@ -730,9 +730,7 @@ defmodule Blank.AdminPage do
     |> assign(:form_btn, {"Update", "Updating"})
     |> assign(:item, item)
     |> assign(:fields, fields)
-    |> assign_new(:form, fn ->
-      to_form(Context.change(item, :edit))
-    end)
+    |> assign(:form, to_form(Context.change(item, :edit)))
   end
 
   defp apply_action(socket, :new, _params) do
@@ -752,9 +750,7 @@ defmodule Blank.AdminPage do
     |> assign(:form_btn, {"Create", "Creating"})
     |> assign(:item, item)
     |> assign(:fields, fields)
-    |> assign_new(:form, fn ->
-      to_form(Context.change(item, :new))
-    end)
+    |> assign(:form, to_form(Context.change(item, :new)))
   end
 
   @search_field [

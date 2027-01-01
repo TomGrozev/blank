@@ -184,6 +184,34 @@ defmodule Blank.Config do
   def identity_config, do: Application.get_env(:blank, :identity, [])
 
   @doc """
+  Returns the application name shown on the sign-in page, the admin layout and
+  the page title.
+
+  Reads from `config :blank, app_name: "..."` at call time. When unset, derives
+  a humanised name from the configured endpoint or repo module, so
+  `ChathamsWeb.Endpoint` or `Chathams.Repo` gives `"Chathams"` and
+  `MyAppWeb.Endpoint` gives `"My app"`.
+  """
+  @spec app_name() :: String.t()
+  def app_name do
+    case Application.get_env(:blank, :app_name) do
+      name when is_binary(name) -> name
+      _ -> derived_app_name()
+    end
+  end
+
+  defp derived_app_name do
+    module = Application.get_env(:blank, :endpoint) || Application.get_env(:blank, :repo)
+
+    module
+    |> Module.split()
+    |> List.first()
+    |> String.replace_suffix("Web", "")
+    |> Macro.underscore()
+    |> Phoenix.Naming.humanize()
+  end
+
+  @doc """
   Returns how first-time IdP sign-ins create users.
 
   Reads from `config :blank, new_users: :automatic | :approval` at call time.

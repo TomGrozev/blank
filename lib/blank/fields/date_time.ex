@@ -24,17 +24,21 @@ defmodule Blank.Fields.DateTime do
 
   @impl true
   def render_display(assigns) do
-    format = "%Y-%m-%d %I:%M %p %Z"
-
-    datetime = DateTime.shift_zone!(assigns.value, assigns.time_zone, Tz.TimeZoneDatabase)
-
-    assigns = assign(assigns, :value, Calendar.strftime(datetime, format))
+    assigns = assign(assigns, :value, format(assigns.value, assigns.time_zone))
 
     ~H"""
     <span>
       {@value}
     </span>
     """
+  end
+
+  defp format(nil, _time_zone), do: ""
+
+  defp format(value, time_zone) do
+    value
+    |> DateTime.shift_zone!(time_zone, Tz.TimeZoneDatabase)
+    |> Calendar.strftime("%Y-%m-%d %I:%M %p %Z")
   end
 
   @impl true

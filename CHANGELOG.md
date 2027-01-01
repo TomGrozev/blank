@@ -37,6 +37,10 @@
 
 ### Fixed
 
+- The sign-in page, admin layout and page title now name the host application instead of `Blank`: `Sign in to <app>`, `<app> Admin`, and the title fallback read a new `config :blank, app_name:` key. When unset, the name is derived from the configured endpoint or repo module, so `ChathamsWeb.Endpoint` gives `Chathams`.
+- A DateTime field with an empty value renders an empty display instead of crashing the list or show page.
+- Unknown audit actions such as `app.scan_posted` render a readable label with their params instead of raising and taking down the audit page; known actions keep their existing wording.
+- The new and edit forms build a fresh form on each action, so editing another item or following New no longer shows the previous item's values, and a validation error still keeps the typed values.
 - Signing in after being sent to the login page now returns the user to the page they asked for, and the password-updated flow redirects to the profile settings page. `Blank.Plugs.Auth.log_in/3` read `:return_to` while the session stored `:user_return_to`, so the saved path was never used ([#41](https://github.com/TomGrozev/blank/issues/41)).
 - The OIDCC role mapper now reads the `groups` claim from the `claims` field of the `%UeberauthOidcc.RawInfo{}` struct that `ueberauth_oidcc` places in `auth.extra.raw_info` (falling back to the `userinfo` field), so group-based roles resolve correctly. A plain map with a `"groups"` key in `auth.extra.raw_info` keeps working ([#40](https://github.com/TomGrozev/blank/issues/40)).
 - Boot-time config validation now raises `Blank.Errors.InvalidConfigError` instead of `RuntimeError` ([#21](https://github.com/TomGrozev/blank/issues/21)). The authorization and ueberauth checks fill `caller`, `module` and `usage`, so a host rescues one error type for every config mistake. The hint text each message carries is unchanged.

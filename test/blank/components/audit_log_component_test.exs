@@ -19,6 +19,16 @@ defmodule Blank.Components.AuditLogComponentTest do
     assert html =~ "Displays the activity log"
   end
 
+  test "mounting the audit page renders unknown application actions", %{conn: conn} do
+    Blank.Audit.log!(AuditLog.system(), "app.scan_posted", %{"scan_id" => 1})
+
+    {:ok, view, _html} = live(conn, "/admin/audit")
+
+    html = render(view)
+    assert html =~ "scan_posted"
+    assert html =~ "scan_id: 1"
+  end
+
   test "component updates when new log is broadcast", %{conn: conn} do
     Phoenix.PubSub.subscribe(Blank.PubSub, "audit:logs")
 
@@ -317,20 +327,38 @@ defmodule Blank.Components.AuditLogComponentTest do
       assert rendered =~ "deleted a Post"
     end
 
-    test "raises for unknown star action without type" do
-      log = %{AuditLog.system() | action: "*.unknown_action", params: %{}}
+    test "renders an unknown star action with its params" do
+      log = %{AuditLog.system() | action: "*.unknown_action", params: %{"scan_id" => 1}}
 
-      assert_raise ArgumentError, ~r/invalid action supplied/, fn ->
-        AuditLogComponent.audit_text(log, "/admin", %{})
-      end
+      html = AuditLogComponent.audit_text(log, "/admin", %{})
+      rendered = Safe.to_iodata(html) |> IO.iodata_to_binary()
+
+      assert rendered =~ "performed *.unknown_action"
+      assert rendered =~ "scan_id: 1"
     end
 
-    test "raises for unknown star action with type" do
+    test "renders an unknown application action with its params" do
+      log = %{
+        AuditLog.system()
+        | action: "app.price_changed",
+          params: %{"old_price" => "2.50", "new_price" => "3.75"}
+      }
+
+      html = AuditLogComponent.audit_text(log, "/admin", %{})
+      rendered = Safe.to_iodata(html) |> IO.iodata_to_binary()
+
+      assert rendered =~ "app.price_changed"
+      assert rendered =~ "old_price: 2.50"
+      assert rendered =~ "new_price: 3.75"
+    end
+
+    test "renders an unknown star action with a type" do
       log = %{AuditLog.system() | action: "*.unknown_action", params: %{}}
 
-      assert_raise ArgumentError, ~r/Post\.unknown_action/, fn ->
-        AuditLogComponent.audit_text(log, "/admin", %{}, "Post")
-      end
+      html = AuditLogComponent.audit_text(log, "/admin", %{}, "Post")
+      rendered = Safe.to_iodata(html) |> IO.iodata_to_binary()
+
+      assert rendered =~ "performed Post.unknown_action"
     end
 
     test "user log with schema links generates link" do

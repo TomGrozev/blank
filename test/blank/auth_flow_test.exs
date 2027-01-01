@@ -233,7 +233,9 @@ defmodule Blank.AuthFlowTest do
   describe "Auth.redirect_if_user_is_authenticated/2" do
     test "when no user, allows through to login page", %{conn: conn} do
       conn = get(conn, "/auth/log_in")
-      assert html_response(conn, 200) =~ "Sign in to Blank admin"
+      html = html_response(conn, 200)
+      assert html =~ "Sign in to Test app"
+      assert html =~ "<title>Test app</title>"
     end
 
     test "when user is authenticated, redirects to signed_in_path", %{conn: conn, user: user} do

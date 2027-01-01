@@ -41,6 +41,25 @@ defmodule Blank.Fields.DateTimeTest do
 
       assert html =~ "2024"
     end
+
+    test "with an empty value renders an empty display" do
+      definition = %Field{
+        key: :published_at,
+        module: Blank.Fields.DateTime,
+        label: "Published at"
+      }
+
+      html =
+        render_component(&Blank.Fields.DateTime.render/1, %{
+          type: :display,
+          field: definition,
+          value: nil,
+          time_zone: "Etc/UTC"
+        })
+
+      refute html =~ "nil"
+      assert html =~ ~r/<span>\s*<\/span>/
+    end
   end
 
   describe "render_form/1" do

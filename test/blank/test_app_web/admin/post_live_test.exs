@@ -229,6 +229,30 @@ defmodule TestAppWeb.Admin.PostLiveTest do
       assert_received {:audit_log, log}
       assert log.action == "post.create"
     end
+
+    test "following New after a save opens an empty form", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/posts/new")
+
+      params = %{"item_params" => %{"title" => "Saved Post", "body" => "Saved body"}}
+      render_change(view, "validate", params)
+      render_submit(view, "save", params)
+
+      html = render_patch(view, "/admin/posts/new")
+
+      refute html =~ ~s(value="Saved Post")
+      refute html =~ "Saved body"
+    end
+
+    test "submitting an invalid form keeps the typed values", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/posts/new")
+
+      html =
+        render_submit(view, "save", %{
+          "item_params" => %{"title" => "", "body" => "Keep this body"}
+        })
+
+      assert html =~ "Keep this body"
+    end
   end
 
   # ===================================================================
@@ -281,6 +305,20 @@ defmodule TestAppWeb.Admin.PostLiveTest do
 
       assert_received {:audit_log, log}
       assert log.action == "post.update"
+    end
+
+    test "opening edit on another post shows that post's values", %{conn: conn} do
+      first = post_fixture(%{title: "First Post"})
+      second = post_fixture(%{title: "Second Post"})
+
+      {:ok, view, _html} = live(conn, "/admin/posts/#{first.id}/edit")
+
+      render_submit(view, "save", %{"item_params" => %{"title" => "Edited First"}})
+
+      html = render_patch(view, "/admin/posts/#{second.id}/edit")
+
+      assert html =~ ~s(value="Second Post")
+      refute html =~ "Edited First"
     end
   end
 

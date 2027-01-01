@@ -16,6 +16,12 @@ defmodule Blank.Pages.HomeLiveTest do
     assert html =~ "/auth/log_out"
   end
 
+  test "the admin layout names the app", %{conn: conn} do
+    {:ok, _view, html} = live(conn, "/admin")
+
+    assert html =~ "Test app Admin"
+  end
+
   describe "toggle-all-presences" do
     test "clicking toggles view_all_presences from false to true", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/admin")

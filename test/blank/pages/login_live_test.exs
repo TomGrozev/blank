@@ -4,23 +4,38 @@ defmodule Blank.Pages.LoginLiveTest do
   setup do
     original_blank_auth = Application.get_env(:blank, :auth, [])
     original_ueberauth = Application.get_env(:ueberauth, Ueberauth, [])
+    original_app_name = Application.get_env(:blank, :app_name)
 
     on_exit(fn ->
       Application.put_env(:blank, :auth, original_blank_auth)
       Application.put_env(:ueberauth, Ueberauth, original_ueberauth)
+      restore_app_name(original_app_name)
     end)
 
     :ok
   end
 
-  test "mounting shows login form with email and password fields", %{conn: conn} do
+  defp restore_app_name(nil), do: Application.delete_env(:blank, :app_name)
+  defp restore_app_name(name), do: Application.put_env(:blank, :app_name, name)
+
+  test "mounting shows the derived app name and the login form", %{conn: conn} do
     {:ok, _view, html} = live(conn, "/auth/log_in")
 
-    assert html =~ "Sign in to Blank admin"
+    assert html =~ "Sign in to Test app"
+    refute html =~ "admin"
     assert html =~ ~s(action="/auth/log_in")
     assert html =~ "email"
     assert html =~ "password"
     assert html =~ "Log in"
+  end
+
+  test "with app_name configured shows that name", %{conn: conn} do
+    Application.put_env(:blank, :app_name, "Chathams")
+
+    {:ok, _view, html} = live(conn, "/auth/log_in")
+
+    assert html =~ "Sign in to Chathams"
+    refute html =~ "Sign in to Test app"
   end
 
   # ── Local auth toggle ──
@@ -30,7 +45,7 @@ defmodule Blank.Pages.LoginLiveTest do
 
     {:ok, _view, html} = live(conn, "/auth/log_in")
 
-    assert html =~ "Sign in to Blank admin"
+    assert html =~ "Sign in to Test app"
     assert html =~ "email"
     assert html =~ "password"
     assert html =~ "Log in"
@@ -41,7 +56,7 @@ defmodule Blank.Pages.LoginLiveTest do
 
     {:ok, _view, html} = live(conn, "/auth/log_in")
 
-    assert html =~ "Sign in to Blank admin"
+    assert html =~ "Sign in to Test app"
     # When local auth is disabled, the email/password form should not be present
     refute html =~ ~s(<input id="login_form_email")
     refute html =~ ~s(type="password")
@@ -53,7 +68,7 @@ defmodule Blank.Pages.LoginLiveTest do
     {:ok, _view, html} = live(conn, "/auth/log_in")
 
     # Mix.env() == :test, so dev_only should be enabled
-    assert html =~ "Sign in to Blank admin"
+    assert html =~ "Sign in to Test app"
     assert html =~ "email"
     assert html =~ "password"
     assert html =~ "Log in"
